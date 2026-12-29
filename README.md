@@ -50,7 +50,7 @@ There is no build step: `public/` is served as is.
 - `src/engine.js`: players, scores, rounds, and what each viewer may see
 - `src/minigames/`: the rules of each minigame
 - `src/room-core.js`: connections and messages
-- `src/server.js` runs it on Node (your PC, Render); `src/worker.js` and
+- `src/server.js` runs it on Node (your PC); `src/worker.js` and
   `src/room.js` run it on Cloudflare
 - `public/minigames/`: what the phone, host and TV show for each minigame
 

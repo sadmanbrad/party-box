@@ -1,4 +1,4 @@
-// Node entry point, used by `npm run dev` and by Render.
+// Node entry point, for running the game on your own PC.
 // Rooms live in memory: restarting the server ends every game in progress.
 import { createServer } from 'node:http';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -62,10 +62,8 @@ const server = createServer((request, response) => {
   reply(404, 'text/plain', 'Not found');
 });
 
-/** Render terminates https in front of us, so the real scheme is in a header. */
 function parseUrl(request) {
-  const scheme = request.headers['x-forwarded-proto']?.split(',')[0] ?? 'http';
-  return URL.parse(request.url, `${scheme}://${request.headers.host ?? 'localhost'}`);
+  return URL.parse(request.url, `http://${request.headers.host ?? 'localhost'}`);
 }
 
 const sockets = new WebSocketServer({ server, path: '/api/ws', maxPayload: 16 * 1024 });

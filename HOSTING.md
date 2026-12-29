@@ -1,60 +1,34 @@
 # Putting Box Party on the internet
 
-Two free options, both ready to go. The game is the same on either.
+The game runs on Cloudflare Workers, on the free plan. It never sleeps, and scores
+survive a restart. Cloudflare builds it from GitHub, so you don't need Node.js or
+npm on your PC.
 
-| | Render | Cloudflare Workers |
-|---|---|---|
-| How you deploy | Connect the GitHub repo once; every push goes live | Run one command on your PC |
-| Before the party | Sleeps after 15 minutes without visitors; the next visit takes about a minute to load | Never sleeps |
-| If the server restarts mid-game | The game is lost | The game carries on |
-| Address | `https://box-party-xxxx.onrender.com` | `https://box-party.<you>.workers.dev` |
+## Deploy
 
-**Recommendation: Cloudflare for party night**, because a restart can't wipe the
-scoreboard. Render is the simplest to keep updated, and is fine if you accept a
-small risk: they say free services may be restarted at any time.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Workers & Pages** and select **Create application**.
+2. Select **GitHub**, then the `party-box` repository.
+3. Check these settings, then select **Save and Deploy**:
 
-You need [Node.js](https://nodejs.org) (LTS) on your PC for Cloudflare and for
-running the game locally. You don't need it to deploy on Render.
+   | Setting | Value |
+   |---|---|
+   | Project name | `box-party` (must match `name` in `wrangler.jsonc`) |
+   | Branch | `main` |
+   | Build command | leave empty |
+   | Deploy command | `npx wrangler deploy` (the default; it runs on Cloudflare) |
+   | Root directory | leave as is |
 
-## Option A: Render
+4. When the build finishes, the address is `https://box-party.<you>.workers.dev`.
 
-1. Sign up at <https://render.com> with your GitHub account.
-2. Choose **New > Blueprint** and pick the `party-box` repository.
-   Render reads [`render.yaml`](render.yaml), which asks for one free web service.
-3. Approve it and wait for the first deploy. The address is at the top of the service page.
+After that, every push to `main` deploys itself. A deploy during a party makes
+everyone reconnect for a moment, but scores are kept.
 
-After that, every push to `main` deploys itself. **Don't push during a party:** a
-deploy restarts the server and ends the game.
-
-Open the site a few minutes before guests arrive so it is awake. While any phone
-or the big screen is connected, the game's heartbeat keeps it awake.
-
-## Option B: Cloudflare Workers
-
-1. Create a free account at <https://dash.cloudflare.com/sign-up>.
-2. In this folder, run:
-
-   ```powershell
-   npm.cmd install
-   ```
-
-   ```powershell
-   npx.cmd wrangler login
-   ```
-
-   ```powershell
-   npm.cmd run deploy:cloudflare
-   ```
-
-3. The first deploy asks you to pick a `workers.dev` name, then prints the address.
-
-Run the last command again whenever you change something.
+To deploy from your PC instead (needs [Node.js](https://nodejs.org)), run
+`npm.cmd install`, `npx.cmd wrangler login`, then `npm.cmd run deploy:cloudflare`.
 
 The free plan allows 100,000 requests a day, and 20 WebSocket messages count as
 one request, so a party uses a tiny part of it. If you ever did hit the limit,
 the game would stop until midnight UTC; you would not be charged.
-
-(`npm.cmd` rather than `npm` avoids PowerShell's "running scripts is disabled" error.)
 
 ## On the night
 

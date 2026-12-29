@@ -1,5 +1,5 @@
 // What a room does with connections and messages, whichever server it runs on.
-// room.js (Cloudflare) and server.js (Node, for Render) supply the sockets.
+// room.js (Cloudflare) and server.js (Node, for your PC) supply the sockets.
 import * as engine from './engine.js';
 
 const OPEN = 1;
