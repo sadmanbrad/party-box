@@ -1,0 +1,13 @@
+.phone { min-height: 100dvh; background: var(--blue); padding: 0 1.1rem env(safe-area-inset-bottom); max-width: 34rem; margin: auto; }
+.phone > header { display: flex; align-items: center; gap: .6rem; padding: .8rem 0; font-size: 1.1rem; }
+.phone > header strong { margin-left: auto; font: 400 1.6rem/1 var(--display); }
+.phone main { padding: 1rem 0 2rem; }
+html:has(.phone.hot), .phone.hot { background: var(--hot); color: var(--ink); }
+.phone.hot .points { color: var(--ink); }
+.tag { background: var(--ink); color: var(--label); border-radius: 4px; padding: .15em .6em; font-size: .9rem; font-weight: 700; }
+main.center { padding: 1rem; min-height: 100dvh; }
+.join { display: grid; align-content: center; gap: 1.5rem; padding-block: 2rem; }
+.join .logo { font-size: 3.2rem; text-align: center; }
+.other-roles { display: flex; justify-content: center; gap: 1.5rem; font-size: .95rem; }
+.other-roles a { padding: .6rem 0; }
+.entry-text { font-size: 2.2rem; }

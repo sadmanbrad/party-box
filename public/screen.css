@@ -1,0 +1,108 @@
+/* Everything is in rem, and rem follows the screen, so any TV shows the same picture. */
+html { font-size: min(1.67vw, 2.96vh); }
+body { height: 100vh; overflow: hidden; background: radial-gradient(circle at 50% 35%, #3a50ee, var(--blue) 45%, var(--blue-deep)); }
+h1 { font-size: 3rem; }
+button, input { min-height: 0; }
+small { font-size: 1.1rem; }
+.tv { height: 100vh; display: flex; flex-direction: column; }
+.scene { flex: 1; min-height: 0; padding: 2rem 3rem; display: flex; flex-direction: column; gap: 1.3rem; align-items: center; text-align: center; }
+main.scene { height: 100vh; }
+.lead { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .8rem; }
+.lead span:not(.points) { background: var(--ink); padding: .1em .6em; border-radius: .2em; font-size: 1.1rem; }
+
+.round-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.round-frame > header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem 0; font: 400 1.4rem/1 var(--display); }
+.hot-tag { display: flex; align-items: center; gap: .5rem; background: var(--hot); color: var(--ink); padding: .4rem 1rem .4rem .6rem; border-radius: .3rem; font: 700 1.2rem/1 var(--body); }
+.ticker { display: flex; justify-content: space-between; align-items: center; gap: 2rem; background: var(--ink); padding: .5rem 2rem; font-size: 1rem; white-space: nowrap; }
+.ticker ol { display: flex; gap: 1.6rem; overflow: hidden; }
+.ticker li { display: flex; align-items: center; gap: .4rem; }
+
+/* Lobby and scoreboard */
+.lobby, .scoreboard { flex-direction: row; align-items: center; gap: 4rem; text-align: left; }
+.lobby > div:first-child, .scoreboard > div:first-child { flex: 1; min-width: 0; display: grid; gap: 1.5rem; }
+.lobby .logo { font-size: 5rem; line-height: 1; white-space: nowrap; }
+.lobby .lead { justify-content: start; }
+.lobby .writers { justify-content: start; }
+.lobby .writers:has(li:nth-child(9)) { font-size: .8rem; gap: .6rem 1rem; }
+.lobby .writers:has(li:nth-child(19)) { font-size: .62rem; gap: .4rem .8rem; }
+.join-card { background: var(--kraft); color: var(--ink); padding: 1.4rem; border-radius: .4rem; text-align: center; font-size: 1.2rem; display: grid; gap: .8rem; width: 19rem; box-shadow: 0 1rem 0 var(--kraft-dark); }
+.join-card img { width: 100%; display: block; background: #fff; border-radius: .2rem; }
+.join-card p { overflow-wrap: anywhere; }
+.join-card strong { font: 400 3.8rem/1 var(--display); letter-spacing: .1em; margin-right: -.1em; }
+.scoreboard .join-card { width: 14rem; font-size: .9rem; }
+.scoreboard .join-card strong { font-size: 2.2rem; }
+.scoreboard ol { display: grid; gap: .5rem 2.5rem; font-size: 1.5rem; }
+.scoreboard ol.two-columns { grid-template-columns: 1fr 1fr; font-size: 1.2rem; gap: .3rem 2.5rem; }
+.scoreboard li { display: grid; grid-template-columns: 1.6em 2.2em 7em 1fr 3em; align-items: center; gap: .6em; }
+.scoreboard .two-columns li { grid-template-columns: 1.6em 2.2em 1fr 3em; }
+.scoreboard .two-columns .bar { display: none; }
+.rank { font-family: var(--display); }
+.name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 1.1em; background: var(--blue-deep); border-radius: .2em; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--yellow); transition: width .8s ease-out; }
+.scoreboard strong { text-align: right; font-family: var(--display); font-weight: 400; }
+
+/* Everyone writing */
+.submit-scene { justify-content: safe center; gap: 2rem; }
+.submit-scene .spectrum { font-size: 1.7rem; width: 80%; }
+.writers { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem 1.8rem; font-size: 1.15rem; }
+.writers li { display: grid; justify-items: center; font-weight: 700; opacity: .55; transition: opacity .3s; }
+.writers li.done { opacity: 1; }
+.writers em { font-style: normal; font-size: .95rem; }
+.writers .done em { color: var(--yellow); }
+.writers:has(li:nth-child(13)) { font-size: .85rem; gap: .6rem 1.2rem; }
+
+/* Get on my level */
+.level-scene { padding-bottom: 1rem; gap: .8rem; }
+.entry-card { background: var(--label); color: var(--ink); padding: .5rem 1.6rem; border-radius: .3rem; max-width: 90%; }
+.stairs { flex: 1; min-height: 0; width: 100%; display: flex; gap: .5rem; }
+.stair { flex: 1; display: flex; flex-direction: column; justify-content: end; height: 100%; }
+.block { height: calc(var(--n) * 5% + 14%); background: var(--kraft); color: var(--ink); border-top: .5rem solid var(--kraft-dark); font: 400 1.8rem/1 var(--display); display: grid; place-content: center; transition: background .4s; }
+.hit .block { background: var(--yellow); }
+.standing { display: flex; flex-direction: column; align-items: center; }
+.marker { font-weight: 700; font-size: 1.05rem; line-height: 1.1; display: grid; justify-items: center; white-space: nowrap; }
+.marker.host { background: var(--yellow); color: var(--ink); padding: .25em .8em; border-radius: .2em; margin-bottom: .3rem; animation-delay: .9s; }
+.marker.guess { margin-bottom: .2rem; }
+.stairs-foot { display: flex; align-items: center; gap: 1.5rem; width: 100%; font-size: 1.4rem; min-height: 3.2rem; }
+.stairs-foot b { flex: 1; }
+.stairs-foot b:first-child { text-align: left; }
+.stairs-foot b:last-child { text-align: right; }
+.lock { background: var(--ink); padding: .4em .9em; border-radius: .2em; font-size: 1.15rem; }
+.lock.on { background: var(--yellow); color: var(--ink); font-weight: 700; }
+
+/* This sucks */
+.sucks-scene { justify-content: center; gap: 2rem; }
+.product { position: relative; background: var(--kraft); color: var(--ink); width: 38rem; max-width: 90%; min-height: 17rem; padding: 3.5rem 3rem 2rem; display: grid; place-content: center; box-shadow: 0 1.2rem 0 var(--kraft-dark); }
+.product::before { content: ''; position: absolute; top: 0; left: 50%; translate: -50%; width: 5rem; height: 2.6rem; background: #f0d9a8; }
+.product h1 { font-size: 3.4rem; }
+.stamp { position: absolute; right: -2.5rem; bottom: -1.5rem; rotate: -11deg; font: 400 5rem/1 var(--display); padding: .15em .35em; color: var(--label); border-radius: .1em; }
+.stamp.sold { background: var(--green); }
+.stamp.passed { background: #c42a12; }
+.foot { min-height: 3.5rem; }
+
+/* Round summary */
+.results-scene { justify-content: safe center; }
+.results-scene h1 { display: flex; align-items: center; gap: .3em; }
+.results { width: 80%; font-size: 1.4rem; text-align: left; }
+.results li { display: grid; grid-template-columns: minmax(0, 1fr) auto 4rem; gap: 1.5rem; padding: .35rem 0; align-items: center; }
+.results li + li { border-top: .1rem solid #ffffff55; }
+.results strong { text-align: right; font-family: var(--display); font-weight: 400; color: var(--yellow); }
+.results:has(li:nth-child(9)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; font-size: 1rem; width: 95%; }
+.results:has(li:nth-child(9)) li { padding: .2rem 0; border-top: .1rem solid #ffffff55; }
+.results:has(li:nth-child(9)) li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results:has(li:nth-child(21)) { font-size: .8rem; }
+
+/* Podium */
+.final { justify-content: center; gap: 1rem; }
+.final > h1 { font-size: 3.6rem; }
+.podium { display: flex; align-items: end; gap: 1rem; font-size: 1.4rem; }
+.place { display: grid; justify-items: center; width: 13rem; }
+.plinth { width: 100%; background: var(--kraft); color: var(--ink); border-top: .6rem solid var(--kraft-dark); padding: 1rem; height: 5.5rem; font-weight: 700; margin-top: .4rem; }
+.place-1 .plinth { height: 10.5rem; background: var(--yellow); }
+.place-2 .plinth { height: 8rem; }
+.plinth span { display: block; font: 400 3rem/1 var(--display); }
+
+.enter-code { justify-content: center; }
+.enter-code .logo { font-size: 5rem; }
+.enter-code form { display: grid; gap: 1rem; width: 24rem; font-size: 1.1rem; }
+.enter-code button { min-height: 3rem; }

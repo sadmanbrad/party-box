@@ -1,0 +1,46 @@
+@import url('/player.css');
+.host { max-width: 34rem; margin: auto; padding: 0 1.1rem 2rem; }
+.host > header { display: flex; align-items: center; justify-content: space-between; padding: .8rem 0; }
+.host > header .logo { font-size: 1.6rem; letter-spacing: .1em; }
+.host > header a { padding: .6rem 0; font-weight: 700; }
+.host main { padding-bottom: 1.5rem; }
+.host aside { display: grid; gap: 1rem; }
+.now-playing { display: flex; gap: .7rem; align-items: center; background: var(--hot); color: var(--ink); border-radius: 6px; padding: .5rem .8rem; margin-bottom: 1.2rem; }
+.actions { position: sticky; bottom: 0; padding: .7rem 0 calc(.7rem + env(safe-area-inset-bottom)); background: var(--blue); z-index: 2; }
+.actions .quiet { width: 100%; }
+.step { font-weight: 700; }
+.verdict-line { font-size: 1.25rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chips button { display: flex; align-items: center; gap: .4rem; background: var(--blue-deep); color: var(--label); padding: .35rem .8rem .35rem .5rem; }
+.chips button[aria-pressed='true'] { background: var(--hot); color: var(--ink); }
+.games { display: grid; gap: .6rem; }
+.games button { display: grid; gap: .3rem; text-align: left; background: var(--kraft); padding: .9rem 1rem; }
+.games button b { font: 400 1.15rem/1.2 var(--display); }
+.games button span { font-weight: 500; font-size: .95rem; line-height: 1.35; }
+.games button[aria-pressed='true'] { background: var(--yellow); box-shadow: 0 0 0 4px var(--ink); }
+.prompt-editor { display: grid; gap: .8rem; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.prompt-editor input { font-size: 1rem; }
+
+.verdict { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.verdict button { font: 400 2rem/1 var(--display); min-height: 130px; color: var(--label); }
+.verdict .buy { background: var(--green); }
+.verdict .pass { background: #c42a12; }
+
+.panel { background: var(--blue-deep); border-radius: 6px; padding: .4rem 1rem; }
+.panel summary { font-weight: 700; padding: .6rem 0; cursor: pointer; }
+.players li, .queue li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
+.players li span, .queue li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.players .away .avatar { opacity: .45; }
+.players strong { font: 400 1.15rem/1 var(--display); }
+.results li { display: grid; grid-template-columns: 1fr auto 3rem; gap: .6rem; align-items: center; padding: .6rem 0; }
+.results li + li { border-top: 2px solid var(--blue-deep); }
+.results b { overflow-wrap: anywhere; }
+.results strong { text-align: right; }
+
+@media (min-width: 60rem) {
+  .host { max-width: 68rem; display: grid; grid-template-columns: 1.3fr 1fr; gap: 0 2.5rem; }
+  .host > header { grid-column: 1 / -1; }
+}
