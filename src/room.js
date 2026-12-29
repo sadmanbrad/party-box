@@ -5,7 +5,7 @@
 // memory while its sockets stay open. That is what keeps it on the free plan,
 // and why nothing important may live only in instance fields.
 import { DurableObject } from 'cloudflare:workers';
-import { createRoom } from './engine.js';
+import { createRoom, setCategories } from './engine.js';
 import { broadcast, receive, rejectMissingRoom } from './room-core.js';
 import { ROOM_LIFETIME_MS } from './util.js';
 
@@ -34,6 +34,13 @@ export class Room extends DurableObject {
   /** Called by the worker: may this key act as the host? */
   isHost(key) {
     return !!this.state && key === this.state.hostKey;
+  }
+
+  /** Called by the worker whenever the host loads or changes their library. */
+  async setCategories(categories) {
+    if (!this.state || !setCategories(this.state, categories)) return;
+    await this.save();
+    broadcast(this);
   }
 
   async fetch(request) {

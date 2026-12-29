@@ -2,21 +2,28 @@
 // JSON state object, with no Cloudflare code, so it can be tested with `npm test`.
 //
 // state.phase:  lobby  -> scoreboard is up, host picks the next round
-//               round  -> a minigame is running (state.round)
+//               round  -> a prompt category is being played (state.round)
 //               final  -> winner's podium
 import { GameError, cleanText, newId } from './util.js';
-import { minigames } from './minigames/index.js';
+import { rules } from './rules/index.js';
 
 export { GameError };
 
 const MAX_PLAYERS = 8; // the big screen is laid out for this many
 const MAX_NAME = 14;
-export const MAX_LEVEL = 5; // of difficulty; a minigame goes up one each time it is played
+export const MAX_LEVEL = 5; // of difficulty; a category goes up one each time it is played
 const RAISE_PER_LEVEL = 0.5; // level 1 pays 100%, level 2 150%, ... level 5 300%
 const LOOKS = 24; // avatar variants, drawn in public/ui.js
 
 export function createRoom(code, hostKey) {
-  return { code, hostKey, phase: 'lobby', roundNo: 0, players: [], round: null, plays: {}, usedSets: [], updatedAt: Date.now() };
+  return { code, hostKey, phase: 'lobby', roundNo: 0, players: [], round: null, categories: [], plays: {}, usedSets: [], updatedAt: Date.now() };
+}
+
+/** Take over the host's categories (from library.js). Returns whether anything changed. */
+export function setCategories(state, categories) {
+  if (JSON.stringify(categories) === JSON.stringify(state.categories)) return false;
+  state.categories = categories;
+  return true;
 }
 
 /**
@@ -55,22 +62,22 @@ export function join(state, { token, name, claim }, online = new Set()) {
 export function playerAction(state, playerId, msg) {
   const player = findPlayer(state, playerId);
   if (state.phase !== 'round') return;
-  minigames[state.round.gameId].onPlayer(context(state), player, msg);
+  rulesOf(state.round).onPlayer(context(state), player, msg);
 }
 
 export function hostAction(state, msg) {
   switch (msg.t) {
     case 'startRound': {
       if (state.phase === 'round') return;
-      const game = Object.hasOwn(minigames, msg.gameId) && minigames[msg.gameId];
-      if (!game) throw new GameError('Pick a minigame first.');
+      const category = state.categories?.find((c) => c.id === msg.categoryId);
+      if (!category) throw new GameError('Pick a category first.');
       const hotSeat = findPlayer(state, msg.hotSeat);
-      const round = game.start(msg); // may refuse, so nothing changes before it
+      const round = rules[category.rules].start(msg); // may refuse, so nothing changes before it
       hotSeat.turns++;
       state.roundNo++;
       state.phase = 'round';
       state.round = {
-        gameId: game.id, hotSeat: hotSeat.id, level: levelOf(state, game.id), setId: msg.set.id, points: 0, ...round,
+        category, hotSeat: hotSeat.id, level: levelOf(state, category.id), setId: msg.set.id, points: 0, ...round,
       };
       return;
     }
@@ -104,7 +111,7 @@ export function hostAction(state, msg) {
       for (const p of state.players) p.score = p.turns = 0;
       return;
     default:
-      if (state.phase === 'round') minigames[state.round.gameId].onHost(context(state), msg);
+      if (state.phase === 'round') rulesOf(state.round).onHost(context(state), msg);
   }
 }
 
@@ -117,38 +124,43 @@ export function viewFor(state, viewer, online = new Set()) {
     you: viewer.role === 'player' ? viewer.id : null,
     players: state.players.map(({ token, ...p }) => ({ ...p, online: online.has(p.id) })),
     round: null,
-    games: Object.values(minigames).map(({ id, title, tagline, howTo, prompts }) => ({
-      id, title, tagline, howTo, prompts, level: levelOf(state, id), reward: 100 * raise(levelOf(state, id)),
-    })),
+    categories: (state.categories ?? []).map((category) => {
+      const level = levelOf(state, category.id);
+      return { ...category, level, reward: 100 * raise(level) };
+    }),
   };
   if (state.round) {
-    const { gameId, hotSeat, points, level } = state.round;
-    const { title, tagline } = minigames[gameId];
+    const { category, hotSeat, points, level } = state.round;
     view.round = {
-      gameId, title, tagline, hotSeat, points, level, reward: 100 * raise(level),
-      ...minigames[gameId].view(context(state), viewer),
+      category, hotSeat, points, level, reward: 100 * raise(level),
+      ...rulesOf(state.round).view(context(state), viewer),
     };
   }
-  if (viewer.role === 'host') view.usedSets = state.usedSets ?? [];
+  if (viewer.role === 'host') {
+    view.usedSets = state.usedSets ?? [];
+    view.rules = Object.values(rules).map(({ id, name, howTo, prompts, answers }) => ({ id, name, howTo, prompts, answers }));
+  }
   return view;
 }
 
-/** The level a minigame is on: 1 the first time it is played, then one more each time. */
-const levelOf = (state, gameId) => Math.min(MAX_LEVEL, 1 + (state.plays?.[gameId] ?? 0));
+const rulesOf = (round) => rules[round.category.rules];
+
+/** The level a category is on: 1 the first time it is played, then one more each time. */
+const levelOf = (state, categoryId) => Math.min(MAX_LEVEL, 1 + (state.plays?.[categoryId] ?? 0));
 const raise = (level) => 1 + RAISE_PER_LEVEL * (level - 1);
 
 /** Back to the scoreboard. A round stopped before anything was scored doesn't count as played. */
 function closeRound(state) {
-  const { gameId, setId, scored } = state.round;
+  const { category, setId, scored } = state.round;
   if (scored) {
-    state.plays = { ...state.plays, [gameId]: (state.plays?.[gameId] ?? 0) + 1 };
+    state.plays = { ...state.plays, [category.id]: (state.plays?.[category.id] ?? 0) + 1 };
     state.usedSets = [...(state.usedSets ?? []), setId];
   }
   state.phase = 'lobby';
   state.round = null;
 }
 
-/** What a minigame gets to work with. */
+/** What the rules get to work with. */
 function context(state) {
   return {
     round: state.round,

@@ -10,9 +10,8 @@ const isLevel = (n) => Number.isInteger(n) && n >= 1 && n <= 10;
 
 export const level = entryRound({
   id: 'level',
-  title: 'Get on my level',
-  tagline: 'Match the host, 1 to 10',
-  howTo: 'For each thing on your list you secretly pick a level, and the hot seat tries to land on the same number.',
+  name: 'Match the host',
+  howTo: 'You secretly rate each prompt from 1 to 10, and the hot seat tries to pick the same number.',
   prompts: { title: 'Topic', items: 'Things to rate', spectrum: true },
 
   // Both sides may change their mind until the host reveals.

@@ -1,11 +1,13 @@
-// Every minigame the host can pick. To add one:
-//   1. write src/minigames/<name>.js   (rules, runs on the server)
-//   2. write public/minigames/<name>.js (what each device shows)
-//   3. list it here and in public/minigames/index.js
+// The ways a prompt category can be played. The host makes up the categories
+// (see library.js); each one points at one of these by id. To add one:
+//   1. write src/rules/<name>.js     (the rules, run on the server)
+//   2. write public/rules/<name>.js  (what each device shows)
+//   3. list it here and in public/rules/index.js
 //
-// A minigame is an object with:
-//   id, title, tagline, howTo   text for the menus
+// Rules are an object with:
+//   id, name, howTo             text for the host's category editor
 //   prompts, cleanSet(raw)      what the host prepares for it (entry-round.js does this)
+//   answers                     true if a category names its own yes and no
 //   start({ set })              -> the round's starting data (plain JSON)
 //   onPlayer(ctx, player, msg)  a phone sent something
 //   onHost(ctx, msg)            the host pressed something
@@ -16,6 +18,6 @@
 // If the game goes through a list the host prepared, one entry at a time, build
 // on entry-round.js and most of this is done for you.
 import { level } from './level.js';
-import { sucks } from './sucks.js';
+import { verdict } from './verdict.js';
 
-export const minigames = Object.fromEntries([level, sucks].map((g) => [g.id, g]));
+export const rules = Object.fromEntries([level, verdict].map((r) => [r.id, r]));

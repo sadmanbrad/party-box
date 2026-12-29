@@ -44,15 +44,25 @@ main.scene { height: 100vh; }
 .scoreboard ol strong { text-align: right; font-family: var(--display); font-weight: 400; }
 
 .scoreboard { gap: 3rem; }
-.scoreboard > aside { width: 26rem; display: grid; gap: 2.2rem; }
-.game-grid { width: 100%; display: grid; gap: .7rem; text-align: left; }
-.game-grid h2 { font-size: 1.2rem; }
-.game-grid ul { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem .9rem; }
-.game-grid li { background: var(--kraft); color: var(--ink); border-radius: .3rem; box-shadow: 0 .45rem 0 var(--kraft-dark); padding: .8rem .9rem; display: grid; grid-template-rows: auto 1fr; gap: .3rem; align-content: start; }
-.game-grid em { font-style: normal; font-weight: 700; }
-.game-grid b { font: 400 1.25rem/1.15 var(--display); }
+.scoreboard > aside { width: 26rem; display: grid; gap: 1.5rem; }
+.category-grid { width: 100%; display: grid; gap: .7rem; text-align: left; }
+.category-grid h2 { font-size: 1.2rem; }
+.category-grid ul { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem .9rem; }
+.category-grid li { background: var(--kraft); color: var(--ink); border-radius: .3rem; box-shadow: 0 .45rem 0 var(--kraft-dark); padding: .8rem .9rem; display: grid; grid-template-rows: auto 1fr; gap: .3rem; align-content: start; }
+.category-grid em { font-style: normal; font-weight: 700; }
+.category-grid b { font: 400 1.25rem/1.15 var(--display); }
+/* With more than a few categories: smaller cards, and smaller faces in the lobby to make room. */
+.category-grid ul:has(li:nth-child(3)) { gap: .85rem .7rem; }
+.category-grid ul:has(li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.category-grid ul:has(li:nth-child(3)) li { padding: .45rem .6rem; gap: .15rem; font-size: .85rem; box-shadow: 0 .3rem 0 var(--kraft-dark); }
+.category-grid ul:has(li:nth-child(3)) b { font-size: .9rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.category-grid ul:has(li:nth-child(3)) span { display: none; }
+.scoreboard .category-grid ul:has(li:nth-child(3)) b { -webkit-line-clamp: 3; }
+.lobby:has(.category-grid li:nth-child(3)) > div:first-child { gap: 1rem; }
+.lobby:has(.category-grid li:nth-child(3)) .in-the-room li { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: .4rem; }
+.lobby:has(.category-grid li:nth-child(3)) .in-the-room .avatar { width: 2.2em !important; height: 2.2em !important; }
 
-/* Get on my level */
+/* Match the host */
 .level-scene { padding-bottom: 1rem; gap: .8rem; }
 .entry-card { background: var(--label); color: var(--ink); padding: .5rem 1.6rem; border-radius: .3rem; max-width: 90%; }
 .stairs { flex: 1; min-height: 0; width: 100%; display: flex; gap: .5rem; }
@@ -70,14 +80,15 @@ main.scene { height: 100vh; }
 .lock { background: var(--ink); padding: .4em .9em; border-radius: .2em; font-size: 1.15rem; }
 .lock.on { background: var(--yellow); color: var(--ink); font-weight: 700; }
 
-/* This sucks */
-.sucks-scene { justify-content: center; gap: 2rem; }
+/* Convince the host */
+.verdict-scene { justify-content: center; gap: 2rem; }
 .product { position: relative; background: var(--kraft); color: var(--ink); width: 38rem; max-width: 90%; min-height: 17rem; padding: 3.5rem 3rem 2rem; display: grid; place-content: center; box-shadow: 0 1.2rem 0 var(--kraft-dark); }
 .product::before { content: ''; position: absolute; top: 0; left: 50%; translate: -50%; width: 5rem; height: 2.6rem; background: #f0d9a8; }
 .product h1 { font-size: 3.4rem; }
 .stamp { position: absolute; right: -2.5rem; bottom: -1.5rem; rotate: -11deg; font: 400 5rem/1 var(--display); padding: .15em .35em; color: var(--label); border-radius: .1em; }
-.stamp.sold { background: var(--green); }
-.stamp.passed { background: #c42a12; }
+.stamp.long { font-size: 3rem; top: -1.6rem; bottom: auto; rotate: 7deg; }
+.stamp.yes { background: var(--green); }
+.stamp.no { background: #c42a12; }
 .foot { min-height: 3.5rem; }
 
 /* Round summary */

@@ -1,5 +1,6 @@
 // Plays over real WebSockets. Starts the Node server itself, or tests a running
-// one:  SITE=http://localhost:8787 npm test   (e.g. for `npm run dev:cloudflare`)
+// one:  SITE=http://localhost:8787 npm test   (e.g. for `npm run dev:cloudflare`),
+// with its password in HOST_PASSWORD.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,12 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let site = process.env.SITE;
+const password = process.env.HOST_PASSWORD ?? 'test-password';
 let server;
 const dataDir = mkdtempSync(join(tmpdir(), 'party-box-test-')); // never the real prompts
 const open = [];
 
 const startServer = async () => {
-  server = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, PORT: '0', DATA_DIR: dataDir } });
+  server = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, PORT: '0', DATA_DIR: dataDir, HOST_PASSWORD: password } });
   site = await new Promise((resolve, reject) => {
     server.stdout.on('data', (out) => resolve(String(out).match(/http:\S+/)[0]));
     server.stderr.on('data', (err) => reject(new Error(String(err))));
@@ -52,11 +54,21 @@ async function connect(code, hello) {
   ws.onopen = () => client.send({ t: 'hello', ...hello });
   return client;
 }
-const newRoom = async () => (await fetch(`${site}/api/rooms`, { method: 'POST' })).json();
+const askForRoom = (password) => fetch(`${site}/api/rooms`, { method: 'POST', body: JSON.stringify({ password }) });
+const api = async ({ code, hostKey }, method = 'GET', input) => {
+  const response = await fetch(`${site}/api/library?room=${code}`, { method, headers: { 'x-host-key': hostKey }, body: input && JSON.stringify(input) });
+  return { status: response.status, ...(await response.json()) };
+};
+/** A room as the host page opens it: create it, then load the library. */
+const newRoom = async () => {
+  const room = await (await askForRoom(password)).json();
+  await api(room);
+  return room;
+};
 const player = (code, name) => connect(code, { role: 'player', name, token: `${name}-token`.padEnd(20, '.') });
 
 test('pages, QR code and 404s', async () => {
-  for (const path of ['/', '/host', '/screen', '/player.js', '/vendor/preact.js', '/minigames/level.js']) {
+  for (const path of ['/', '/host', '/screen', '/player.js', '/vendor/preact.js', '/rules/level.js']) {
     assert.equal((await fetch(site + path)).status, 200, path);
   }
   assert.match(await (await fetch(`${site}/api/qr?room=BCDF`)).text(), /^<svg/);
@@ -76,7 +88,7 @@ test('a round over the network, with a dropped phone, a wrong key and a kick', a
   await intruder.until((c) => c.error?.code === 'bad-key', 'the wrong key is refused');
   ann.send({ t: 'adjustScore', playerId: ann.state.you, delta: 999 });
 
-  host.send({ t: 'startRound', gameId: 'sucks', hotSeat: ann.state.you, set: { items: ['Soup shoes'], title: 'Shoes' } });
+  host.send({ t: 'startRound', categoryId: 'sucks', hotSeat: ann.state.you, set: { items: ['Soup shoes'], title: 'Shoes' } });
   await bob.until((c) => c.state.phase === 'round', 'the round starts');
   const bobId = bob.state.you;
   bob.ws.close();
@@ -84,7 +96,7 @@ test('a round over the network, with a dropped phone, a wrong key and a kick', a
   bob = await player(code, 'Bob');
   await bob.until((c) => c.state?.you === bobId, 'Bob gets his seat back');
   await screen.until((c) => c.state.round.current?.text === 'Soup shoes', 'the entry is on screen');
-  host.send({ t: 'verdict', entryId: host.state.round.current.id, buy: true });
+  host.send({ t: 'verdict', entryId: host.state.round.current.id, yes: true });
   await ann.until((c) => c.state.players.find((p) => p.id === c.state.you).score === 100, 'Ann is paid, and only that');
 
   bob.send('ping');
@@ -94,19 +106,27 @@ test('a round over the network, with a dropped phone, a wrong key and a kick', a
   await screen.until((c) => c.state.players.length === 1, 'Bob is gone');
 });
 
-test('prompts are for the host only, shared between rooms, and survive a restart', async () => {
-  const api = async ({ code, hostKey }, method = 'GET', set) => {
-    const response = await fetch(`${site}/api/prompts?room=${code}`, { method, headers: { 'x-host-key': hostKey }, body: set && JSON.stringify(set) });
-    return { status: response.status, ...(await response.json()) };
-  };
+test('creating a room takes the host password', async () => {
+  for (const wrong of ['wrong', undefined]) {
+    const response = await askForRoom(wrong);
+    assert.equal(response.status, 403);
+    assert.ok((await response.json()).error);
+  }
+  assert.equal((await askForRoom(password)).status, 200);
+});
+
+test('the library is for the host only, reaches the big screen, and survives a restart', async () => {
   const room = await newRoom();
   assert.equal((await api({ ...room, hostKey: 'guess' })).status, 403);
   assert.equal((await api({ ...room, code: 'AAAA' })).status, 403);
 
   const title = `Test ${Date.now()}`;
-  assert.equal((await api(room, 'PUT', { gameId: 'sucks', level: 9, title, items: ['é wet sock'] })).status, 400);
-  const saved = (await api(room, 'PUT', { gameId: 'sucks', level: 2, title, items: ['é wet sock'] })).sets.at(-1);
-  assert.equal(saved.title, title);
+  const screen = await connect(room.code, { role: 'screen' });
+  const category = (await api(room, 'PUT', { category: { rules: 'verdict', title, tagline: 'é', yes: 'Y', no: 'N' } })).categories.at(-1);
+  await screen.until((c) => c.state?.categories.some((x) => x.title === title), 'the new category is on screen');
+  assert.equal((await api(room, 'PUT', { set: { categoryId: category.id, level: 9, items: ['x'] } })).status, 400);
+  const set = (await api(room, 'PUT', { set: { categoryId: category.id, level: 2, items: ['é wet sock'] } })).sets.at(-1);
+  assert.deepEqual(set.items, ['é wet sock']);
 
   if (server) {
     const exited = new Promise((r) => server.once('exit', r));
@@ -115,8 +135,10 @@ test('prompts are for the host only, shared between rooms, and survive a restart
     await startServer();
   }
   const later = await newRoom();
-  assert.deepEqual((await api(later)).sets.at(-1), saved);
-  assert.ok(!(await api(later, 'DELETE', { id: saved.id })).sets.some((s) => s.id === saved.id));
+  const library = await api(later);
+  assert.deepEqual([library.categories.at(-1), library.sets.at(-1)], [category, set]);
+  const after = await api(later, 'DELETE', { category: { id: category.id } });
+  assert.ok(!JSON.stringify(after).includes(category.id));
 });
 
 test('a room that does not exist says so', async () => {

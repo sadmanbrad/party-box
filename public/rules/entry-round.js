@@ -1,9 +1,9 @@
-// The shared parts of "go through the host's prompts one by one" minigames:
-// moving between entries and the closing summary. Pairs with src/minigames/entry-round.js.
+// The shared parts of "go through the host's prompts one by one" rules:
+// moving between entries and the closing summary. Pairs with src/rules/entry-round.js.
 import { html } from '../vendor/preact.js';
 import { Avatar, plus } from '../ui.js';
 
-/** Wrap a game's per-entry components with the shared stages. */
+/** Wrap the rules' per-entry components with the shared stages. */
 export function entryRoundViews({ PlayerEntry, HostEntry, ScreenEntry, ResultMark }) {
   return {
     Player(props) {
@@ -65,7 +65,7 @@ export function entryRoundViews({ PlayerEntry, HostEntry, ScreenEntry, ResultMar
 const Results = ({ round, ResultMark }) => html`<ol class="results">
   ${round.results.map((r) => html`<li key=${r.id}>
     <span><b>${r.text}</b></span>
-    ${r.points === null ? html`<span class="mark">Skipped</span>` : html`<${ResultMark} result=${r} />`}
+    ${r.points === null ? html`<span class="mark">Skipped</span>` : html`<${ResultMark} result=${r} category=${round.category} />`}
     <strong>${r.points === null ? '' : plus(r.points)}</strong>
   </li>`)}
 </ol>`;

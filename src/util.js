@@ -12,6 +12,15 @@ export function cleanText(value, max) {
   return [...value.replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 }
 
+/** Too-long text is refused rather than cut, so the host never finds half a joke on the TV. */
+export function requiredText(value, max, label) {
+  const text = cleanText(value, 1000);
+  if (!text) throw new GameError(`Fill in "${label}".`);
+  const { length } = [...text];
+  if (length > max) throw new GameError(`"${cleanText(text, 25)}${length > 25 ? '…' : ''}" is ${length} characters long. The limit is ${max}.`);
+  return text;
+}
+
 export function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');

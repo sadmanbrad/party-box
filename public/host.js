@@ -1,8 +1,8 @@
 import { html, render, useEffect, useState } from './vendor/preact.js';
 import { roomFromUrl, store, useKeepAwake, useRoom } from './net.js';
 import { Avatar, Status, ranked } from './ui.js';
-import { minigames } from './minigames/index.js';
-import { PromptEditor, SetSummary, useLibrary } from './prompts.js';
+import { viewsFor } from './rules/index.js';
+import { LibraryEditor, SetSummary, useLibrary } from './library.js';
 
 // The host key travels after the #, which browsers never send to the server or
 // in referrers. Whoever has the full link is the host.
@@ -42,7 +42,7 @@ function App() {
     <main>
       <!-- Hidden rather than removed, so switching never loses a choice or a half-written set. -->
       <div hidden=${showEditor}><${Stage} key=${`${state.phase}-${state.roundNo}`} state=${state} send=${send} library=${library} onEditPrompts=${() => setEditing(true)} /></div>
-      <div hidden=${!showEditor}><${PromptEditor} games=${state.games} library=${library} onClose=${() => setEditing(false)} /></div>
+      <div hidden=${!showEditor}><${LibraryEditor} rules=${state.rules} library=${library} onClose=${() => setEditing(false)} /></div>
     </main>
     <aside>
       <${Players} state=${state} send=${send} />
@@ -52,41 +52,47 @@ function App() {
 }
 
 function Start({ refused, onOpen }) {
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   let last = null;
   try { last = JSON.parse(store.get('host')); } catch { /* nothing usable saved */ }
 
-  const create = async () => {
+  const create = async (event) => {
+    event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch('/api/rooms', { method: 'POST' });
-      if (!response.ok) throw new Error();
-      const { code, hostKey } = await response.json();
-      onOpen(code, hostKey);
+      const response = await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ password }) });
+      const { code, hostKey, error } = await response.json();
+      if (!error) return onOpen(code, hostKey);
+      setError(error);
     } catch {
       setError("Couldn't create a room. Check your connection and try again.");
-      setBusy(false);
     }
+    setBusy(false);
   };
   return html`<main class="phone join">
     <h1 class="logo">Box Party</h1>
-    <div class="stack">
-      <p>You're the host: you pick the minigames, judge the answers and run the show.</p>
+    <form class="stack" onSubmit=${create}>
+      <p>You're the host: you pick the categories, judge the answers and run the show.</p>
+      <input type="text" name="username" autocomplete="username" value="host" hidden />
+      <label class="field">Host password
+        <input type="password" name="password" autocomplete="current-password" value=${password} onInput=${(e) => setPassword(e.target.value)} />
+      </label>
       ${(error || refused) && html`<p class="error" role="alert">${error ?? refused.message}</p>`}
-      <button class="primary" disabled=${busy} onClick=${create}>Create a room</button>
-      ${last && !refused && html`<button class="quiet" onClick=${() => onOpen(last.code, last.key)}>Go back to room ${last.code}</button>`}
-    </div>
+      <button class="primary" disabled=${busy}>Create a room</button>
+      ${last && !refused && html`<button type="button" class="quiet" onClick=${() => onOpen(last.code, last.key)}>Go back to room ${last.code}</button>`}
+    </form>
   </main>`;
 }
 
 function Stage({ state, send, library, onEditPrompts }) {
   if (state.phase === 'round') {
     const { round } = state;
-    const { Host } = minigames[round.gameId];
+    const { Host } = viewsFor(round);
     const hot = state.players.find((p) => p.id === round.hotSeat);
-    return html`<p class="now-playing"><${Avatar} look=${hot.look} /> <span><b>${hot.name}</b> is in the hot seat<br />${round.title}, level ${round.level}</span></p>
+    return html`<p class="now-playing"><${Avatar} look=${hot.look} /> <span><b>${hot.name}</b> is in the hot seat<br />${round.category.title}, level ${round.level}</span></p>
       <${Host} state=${state} round=${round} hot=${hot} send=${send} />`;
   }
   if (state.phase === 'final') {
@@ -103,8 +109,8 @@ function Stage({ state, send, library, onEditPrompts }) {
 }
 
 /** Best set for this moment: not played yet tonight, then closest to the level, easier before harder. */
-function bestFirst(sets, game, used) {
-  const rank = (s) => [used.has(s.id) ? 1 : 0, Math.abs(s.level - game.level), s.level];
+function bestFirst(sets, category, used) {
+  const rank = (s) => [used.has(s.id) ? 1 : 0, Math.abs(s.level - category.level), s.level];
   return [...sets].sort((a, b) => {
     const [x, y] = [rank(a), rank(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
@@ -112,17 +118,17 @@ function bestFirst(sets, game, used) {
 }
 
 function RoundSetup({ state, send, library, onEditPrompts }) {
-  const [gameId, setGameId] = useState(null);
+  const [categoryId, setCategoryId] = useState(null);
   const [pickedSeat, setPickedSeat] = useState(null);
   const [pickedSet, setPickedSet] = useState(null);
 
-  const game = state.games.find((g) => g.id === gameId);
+  const category = state.categories.find((c) => c.id === categoryId);
   // Unless you choose, it's the turn of whoever has been up least.
   const fewest = Math.min(...state.players.map((p) => p.turns));
   const hotSeat = state.players.find((p) => p.id === pickedSeat) ?? state.players.find((p) => p.turns === fewest);
 
   const used = new Set(state.usedSets);
-  const sets = game && library.sets ? bestFirst(library.sets.filter((s) => s.gameId === gameId), game, used) : [];
+  const sets = category && library.sets ? bestFirst(library.sets.filter((s) => s.categoryId === categoryId), category, used) : [];
   const set = sets.find((s) => s.id === pickedSet) ?? sets[0];
 
   return html`<section class="stack">
@@ -131,21 +137,22 @@ function RoundSetup({ state, send, library, onEditPrompts }) {
     <div class="chips">${state.players.map((p) => html`<button key=${p.id} type="button" aria-pressed=${p.id === hotSeat.id} onClick=${() => setPickedSeat(p.id)}>
       <${Avatar} look=${p.look} size="1.8em" />${p.name}${!p.online && ' (away)'}
     </button>`)}</div>
-    <h2>Minigame</h2>
-    <div class="games">${state.games.map((g) => html`<button key=${g.id} type="button" aria-pressed=${g.id === gameId} onClick=${() => setGameId(g.id)}>
-      <b>${g.title}</b><em>Level ${g.level}, up to ${g.reward} points each</em><span>${g.howTo}</span>
+    <h2>Category</h2>
+    ${library.categories && !state.categories.length && html`<button class="quiet" onClick=${onEditPrompts}>Create your first category</button>`}
+    <div class="categories">${state.categories.map((c) => html`<button key=${c.id} type="button" aria-pressed=${c.id === categoryId} onClick=${() => setCategoryId(c.id)}>
+      <b>${c.title}</b><em>Level ${c.level}, up to ${c.reward} points each</em><span>${c.tagline}</span>
     </button>`)}</div>
-    ${game && html`<div class="library">
+    ${category && html`<div class="library">
       <div class="row"><h2>Prompts</h2><button type="button" class="quiet small" onClick=${onEditPrompts}>Edit prompts</button></div>
       ${!library.sets && html`<p>Loading your prompts…</p>`}
-      ${library.sets && !sets.length && html`<p>You have no prompts for this minigame yet.</p>`}
-      ${set && set.level !== game.level && html`<p>${used.has(set.id) ? "You've played everything here." : `Nothing new at level ${game.level}, so this is the closest.`} It still pays level ${game.level} points.</p>`}
+      ${library.sets && !sets.length && html`<p>This category has no prompts yet.</p>`}
+      ${set && set.level !== category.level && html`<p>${used.has(set.id) ? "You've played everything here." : `Nothing new at level ${category.level}, so this is the closest.`} It still pays level ${category.level} points.</p>`}
       <ul class="sets">${sets.map((s) => html`<li key=${s.id}><button type="button" aria-pressed=${s === set} onClick=${() => setPickedSet(s.id)}>
         <${SetSummary} set=${s} used=${used.has(s.id)} />
       </button></li>`)}</ul>
     </div>`}
-    <div class="actions"><button class="primary" disabled=${!set} onClick=${() => send({ t: 'startRound', gameId, hotSeat: hotSeat.id, set })}>
-      ${!game ? 'Pick a minigame' : set ? `Start with ${hotSeat.name}` : 'No prompts to play'}
+    <div class="actions"><button class="primary" disabled=${!set} onClick=${() => send({ t: 'startRound', categoryId, hotSeat: hotSeat.id, set })}>
+      ${!category ? 'Pick a category' : set ? `Start with ${hotSeat.name}` : 'No prompts to play'}
     </button></div>
   </section>`;
 }

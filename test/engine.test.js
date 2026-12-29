@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../src/engine.js';
 import { libraryRequest } from '../src/library.js';
-import { levelPoints } from '../src/minigames/level.js';
+import { judgeAttempt, samePassword } from '../src/password.js';
+import { levelPoints } from '../src/rules/level.js';
 
 const token = (n) => `token-${n}`.padEnd(20, 'x');
 const host = { role: 'host' };
@@ -12,13 +13,14 @@ const set = { id: 'set-1', title: 'Food', low: 'Bad', high: 'Good', items: ['Sou
 
 function party(...names) {
   const state = engine.createRoom('BCDF', 'secret-host-key');
+  engine.setCategories(state, libraryRequest(null, 'GET').body.categories);
   const players = names.map((name) => engine.join(state, { token: token(name), name }));
   return { state, players };
 }
 
 /** Start a round with Ann in the hot seat; returns the first entry as the host sees it. */
-function toPlay(state, players, gameId) {
-  engine.hostAction(state, { t: 'startRound', gameId, hotSeat: players[0].id, set });
+function toPlay(state, players, categoryId) {
+  engine.hostAction(state, { t: 'startRound', categoryId, hotSeat: players[0].id, set });
   return current(state);
 }
 const current = (state) => engine.viewFor(state, host).round.current;
@@ -79,21 +81,21 @@ test('level: secrets stay secret until the reveal, then points land on the hot s
   assert.equal(engine.viewFor(state, screen).round.current.hostLevel, 7);
 });
 
-test('sucks: buy pays, pass does not, and stale taps are ignored', () => {
+test('verdict: yes pays, no does not, and stale taps are ignored', () => {
   const { state, players } = party('Ann', 'Bob');
   const first = toPlay(state, players, 'sucks').id;
-  engine.hostAction(state, { t: 'verdict', entryId: first, buy: true });
-  engine.hostAction(state, { t: 'verdict', entryId: first, buy: false });
+  engine.hostAction(state, { t: 'verdict', entryId: first, yes: true });
+  engine.hostAction(state, { t: 'verdict', entryId: first, yes: false });
   assert.equal(players[0].score, 100);
   engine.hostAction(state, { t: 'next', entryId: first });
   engine.hostAction(state, { t: 'next', entryId: first });
   assert.equal(engine.viewFor(state, screen).round.index, 1);
   const second = current(state).id;
-  engine.hostAction(state, { t: 'verdict', entryId: second, buy: false });
+  engine.hostAction(state, { t: 'verdict', entryId: second, yes: false });
   engine.hostAction(state, { t: 'next', entryId: second });
   const { round } = engine.viewFor(state, screen);
   assert.equal(round.stage, 'done');
-  assert.deepEqual(round.results.map((r) => r.bought), [true, false]);
+  assert.deepEqual(round.results.map((r) => r.yes), [true, false]);
   assert.equal(round.points, 100);
   engine.hostAction(state, { t: 'endRound' });
   assert.equal(state.phase, 'lobby');
@@ -114,18 +116,18 @@ test('only the host knows what is coming, and can drop it', () => {
 
 test('levels: each play raises the level and the reward, up to a limit', () => {
   const { state, players } = party('Ann', 'Bob');
-  const menu = (id) => engine.viewFor(state, screen).games.find((g) => g.id === id);
+  const menu = (id) => engine.viewFor(state, screen).categories.find((c) => c.id === id);
   const paid = [];
   for (let play = 0; play < 6; play++) {
     const { id: entryId } = toPlay(state, players, 'sucks');
-    engine.hostAction(state, { t: 'verdict', entryId, buy: true });
+    engine.hostAction(state, { t: 'verdict', entryId, yes: true });
     assert.equal(current(state).points, menu('sucks').reward, 'pays what the menu promised');
     paid.push(current(state).points);
     engine.hostAction(state, { t: 'endRound' });
   }
   assert.deepEqual(paid, [100, 150, 200, 250, 300, 300]);
   assert.equal(players[0].score, 1300);
-  assert.deepEqual([menu('level').level, menu('level').reward], [1, 100], 'each minigame counts for itself');
+  assert.deepEqual([menu('level').level, menu('level').reward], [1, 100], 'each category counts for itself');
 
   toPlay(state, players, 'level');
   engine.hostAction(state, { t: 'endRound' });
@@ -145,33 +147,92 @@ test('level: partial points grow with the level too', () => {
   assert.equal(players[0].score, 90); // 60% of 150
 });
 
-test('library: starts with examples; sets can be added, edited, deleted and are checked', () => {
-  const starters = libraryRequest(null, 'GET').body.sets;
-  assert.ok(starters.length > 0);
-  assert.deepEqual(libraryRequest([], 'GET').body.sets, [], 'deleting everything does not bring the examples back');
-  for (const s of starters) assert.equal(libraryRequest([], 'PUT', s).status, 200, s.title);
+/** Apply a change that should work; returns the new library. */
+const change = (library, method, input) => {
+  const { status, body, save } = libraryRequest(library, method, input);
+  assert.equal(status, 200, body.error);
+  assert.deepEqual(save, body);
+  return save;
+};
+const refused = (library, input) => {
+  const { status, body, save } = libraryRequest(library, 'PUT', input);
+  assert.equal(status, 400);
+  assert.ok(body.error && !save);
+};
+const empty = { categories: [], sets: [] };
 
-  const input = { gameId: 'level', level: 2, title: ' Snacks ', low: 'No', high: 'Yes', items: ['Crisps', '  ', 'Raw  onion'], extra: 1 };
-  const [added] = libraryRequest([], 'PUT', input).save;
-  assert.deepEqual(added, { id: added.id, gameId: 'level', level: 2, title: 'Snacks', low: 'No', high: 'Yes', items: ['Crisps', 'Raw onion'] });
-  const edited = libraryRequest([added], 'PUT', { ...added, level: 3 }).save;
-  assert.deepEqual(edited, [{ ...added, level: 3 }]);
-  assert.deepEqual(libraryRequest(edited, 'DELETE', { id: added.id }).save, []);
+test('library: starts with examples that are themselves valid', () => {
+  const starters = libraryRequest(null, 'GET').body;
+  let copy = starters;
+  for (const category of starters.categories) copy = change(copy, 'PUT', { category });
+  for (const set of starters.sets) copy = change(copy, 'PUT', { set });
+  assert.deepEqual(copy, starters);
+  assert.deepEqual(libraryRequest(empty, 'GET').body, empty, 'deleting everything does not bring them back');
+});
 
-  for (const bad of [null, { ...input, gameId: 'constructor' }, { ...input, level: 6 }, { ...input, low: '' }, { ...input, items: [] }, { ...input, items: ['x'.repeat(61)] }, { ...input, items: Array(31).fill('x') }]) {
-    const result = libraryRequest([added], 'PUT', bad);
-    assert.equal(result.status, 400);
-    assert.ok(result.body.error && !result.save);
+test('library: a category can be made, played, edited and deleted with its prompts', () => {
+  const input = { rules: 'verdict', title: ' Opera ', tagline: 'Sing it', yes: 'Bravo', no: 'Boo', extra: 1 };
+  let library = change(empty, 'PUT', { category: input });
+  const [{ id }] = library.categories;
+  assert.deepEqual(library.categories, [{ id, rules: 'verdict', title: 'Opera', tagline: 'Sing it', yes: 'Bravo', no: 'Boo' }]);
+  library = change(library, 'PUT', { set: { categoryId: id, level: 1, items: ['A parking ticket'] } });
+
+  const { state, players: [ann] } = party('Ann');
+  assert.equal(engine.setCategories(state, library.categories), true);
+  assert.equal(engine.setCategories(state, structuredClone(library.categories)), false);
+  engine.hostAction(state, { t: 'startRound', categoryId: id, hotSeat: ann.id, set: library.sets[0] });
+  engine.setCategories(state, []); // deleted halfway: the round carries on
+  engine.hostAction(state, { t: 'verdict', entryId: current(state).id, yes: true });
+  assert.equal(ann.score, 100);
+  assert.equal(engine.viewFor(state, screen).round.category.yes, 'Bravo');
+
+  library = change(library, 'PUT', { category: { ...input, id, title: 'Ballad', rules: 'level' } });
+  assert.deepEqual([library.categories.length, library.categories[0].title, library.categories[0].rules], [1, 'Ballad', 'verdict'], 'how it is played stays');
+  assert.deepEqual(change(library, 'DELETE', { category: { id } }), empty);
+
+  for (const bad of [{ rules: 'constructor' }, { rules: undefined }, { title: ' ' }, { title: 'x'.repeat(31) }, { yes: '' }]) {
+    refused(empty, { category: { ...input, ...bad } });
   }
+  let full = empty;
+  for (let i = 0; i < 9; i++) full = change(full, 'PUT', { category: input });
+  refused(full, { category: input });
+});
+
+test('library: prompts are tidied and checked', () => {
+  const library = { categories: [{ id: 'c', rules: 'level', title: 'C', tagline: 'c' }], sets: [] };
+  const input = { categoryId: 'c', level: 2, title: ' Snacks ', low: 'No', high: 'Yes', items: ['Crisps', '  ', 'Raw  onion'], extra: 1 };
+  const added = change(library, 'PUT', { set: input });
+  const [set] = added.sets;
+  assert.deepEqual(set, { id: set.id, categoryId: 'c', level: 2, title: 'Snacks', low: 'No', high: 'Yes', items: ['Crisps', 'Raw onion'] });
+  assert.deepEqual(change(added, 'PUT', { set: { ...set, level: 3 } }).sets, [{ ...set, level: 3 }]);
+  assert.deepEqual(change(added, 'DELETE', { set: { id: set.id } }), library);
+  for (const bad of [{ categoryId: 'gone' }, { level: 6 }, { low: '' }, { title: '' }, { items: [] }, { items: 'text' }, { items: ['x'.repeat(61)] }, { items: Array(31).fill('x') }]) {
+    refused(library, { set: { ...input, ...bad } });
+  }
+  refused(library, null);
+});
+
+test('password: only the right one, and not too many guesses', async () => {
+  assert.equal(await samePassword('open sesame', ' open sesame '), true);
+  for (const wrong of ['open', '', undefined, { length: 11 }]) assert.equal(await samePassword('open sesame', wrong), false);
+
+  let failures = [];
+  for (let i = 0; i < 20; i++) {
+    const result = judgeAttempt(false, failures, 1000);
+    assert.equal(result.refusal.status, 403);
+    failures = result.failures;
+  }
+  assert.equal(judgeAttempt(true, failures, 1000).refusal.status, 429, 'even the right one has to wait');
+  assert.deepEqual(judgeAttempt(true, failures, 1000 + 11 * 60 * 1000), { failures: [], refusal: null });
 });
 
 test('host: refused start changes nothing; kicking the hot seat ends the round; new game resets', () => {
   const { state, players: [ann, bob] } = party('Ann', 'Bob');
-  assert.throws(() => engine.hostAction(state, { t: 'startRound', gameId: 'level', hotSeat: ann.id, set: { ...set, items: [' '] } }));
-  assert.throws(() => engine.hostAction(state, { t: 'startRound', gameId: 'level', hotSeat: ann.id }), engine.GameError);
-  assert.throws(() => engine.hostAction(state, { t: 'startRound', gameId: 'constructor', hotSeat: ann.id }));
+  assert.throws(() => engine.hostAction(state, { t: 'startRound', categoryId: 'level', hotSeat: ann.id, set: { ...set, items: [' '] } }));
+  assert.throws(() => engine.hostAction(state, { t: 'startRound', categoryId: 'level', hotSeat: ann.id }), engine.GameError);
+  assert.throws(() => engine.hostAction(state, { t: 'startRound', categoryId: 'constructor', hotSeat: ann.id }));
   assert.deepEqual([ann.turns, state.phase, state.roundNo], [0, 'lobby', 0]);
-  engine.hostAction(state, { t: 'startRound', gameId: 'sucks', hotSeat: ann.id, set });
+  engine.hostAction(state, { t: 'startRound', categoryId: 'sucks', hotSeat: ann.id, set });
   assert.deepEqual(engine.hostAction(state, { t: 'kick', playerId: ann.id }), { kicked: ann.id });
   assert.equal(state.phase, 'lobby');
   engine.hostAction(state, { t: 'adjustScore', playerId: bob.id, delta: 20 });

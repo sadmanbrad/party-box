@@ -1,7 +1,7 @@
 import { html, render, useEffect, useState } from './vendor/preact.js';
 import { cleanCode, roomFromUrl, store, useKeepAwake, useRoom } from './net.js';
 import { Avatar, Status, ranked } from './ui.js';
-import { minigames } from './minigames/index.js';
+import { viewsFor } from './rules/index.js';
 
 /** This phone's secret for a room: what gets you your seat back after a refresh. */
 function tokenFor(code) {
@@ -50,7 +50,7 @@ function App() {
 function Body({ state, me, send }) {
   if (state.phase === 'round') {
     const { round } = state;
-    const { Player } = minigames[round.gameId];
+    const { Player } = viewsFor(round);
     const hot = state.players.find((p) => p.id === round.hotSeat);
     return html`<${Player} key=${state.roundNo} state=${state} round=${round} hot=${hot} me=${me} send=${send} />`;
   }

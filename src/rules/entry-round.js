@@ -1,9 +1,9 @@
-// Shared shape for minigames that go through a prompt set the host prepared,
+// Shared shape for rules that go through a prompt set the host prepared,
 // one entry at a time.
 //
 // round.stage:  play (one entry at a time) -> done
 //
-// A game supplies, on top of its menu text:
+// `game` supplies, on top of its texts:
 //   prompts                        how the host's editor describes a set, see level.js
 //   onHotSeat(ctx, entry, msg)     the hot seat player acts on the current entry
 //   onHostPlay(ctx, entry, msg)    the host acts on the current entry
@@ -11,7 +11,7 @@
 //   summary(entry)                 what to keep for the end-of-round list
 //
 // An entry is finished once entry.points is a number.
-import { GameError, cleanText, newId } from '../util.js';
+import { GameError, cleanText, newId, requiredText } from '../util.js';
 
 const MAX_ITEMS = 30;
 const MAX_ITEM = 60;
@@ -19,15 +19,16 @@ const MAX_ITEM = 60;
 export function entryRound(game) {
   /** Tidy a prompt set from the host's editor, or say what is wrong with it. */
   function cleanSet(raw) {
-    const set = { title: required(raw?.title, 60, game.prompts.title) };
+    const set = { title: cleanText(raw?.title, 60) };
     if (game.prompts.spectrum) {
-      set.low = required(raw.low, 40, '1 means');
-      set.high = required(raw.high, 40, '10 means');
+      set.title = requiredText(raw?.title, 60, game.prompts.title);
+      set.low = requiredText(raw.low, 40, '1 means');
+      set.high = requiredText(raw.high, 40, '10 means');
     }
-    const items = Array.isArray(raw.items) ? raw.items : [];
-    set.items = items.filter((i) => cleanText(i, 1)).map((i) => required(i, MAX_ITEM, game.prompts.items));
+    const items = Array.isArray(raw?.items) ? raw.items : [];
+    set.items = items.filter((i) => cleanText(i, 1)).map((i) => requiredText(i, MAX_ITEM, game.prompts.items));
     if (!set.items.length) throw new GameError(`Fill in "${game.prompts.items}", one per line.`);
-    if (set.items.length > MAX_ITEMS) throw new GameError(`That's ${set.items.length} lines. A set can have ${MAX_ITEMS}.`);
+    if (set.items.length > MAX_ITEMS) throw new GameError(`That's ${set.items.length} lines. ${MAX_ITEMS} is the limit, so split it in two.`);
     return set;
   }
 
@@ -99,13 +100,4 @@ function currentEntry(round, msg) {
   if (round.stage !== 'play') return null;
   const entry = round.entries[round.index];
   return entry.id === msg.entryId ? entry : null;
-}
-
-/** Too-long text is refused rather than cut, so the host never finds half a joke on the TV. */
-function required(value, max, label) {
-  const text = cleanText(value, 1000);
-  if (!text) throw new GameError(`Fill in "${label}".`);
-  const { length } = [...text];
-  if (length > max) throw new GameError(`"${cleanText(text, 25)}…" is ${length} characters long. The limit is ${max}.`);
-  return text;
 }

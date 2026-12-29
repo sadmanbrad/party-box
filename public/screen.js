@@ -1,7 +1,7 @@
 import { html, render, useState } from './vendor/preact.js';
 import { cleanCode, roomFromUrl, useKeepAwake, useRoom } from './net.js';
 import { Avatar, Status, ranked } from './ui.js';
-import { minigames } from './minigames/index.js';
+import { viewsFor } from './rules/index.js';
 
 const sessionFor = (code) => (code.length === 4 ? { code, hello: { role: 'screen' } } : null);
 
@@ -28,10 +28,10 @@ function App() {
 function Scene({ state }) {
   const { phase, round, players, roundNo } = state;
   if (phase === 'round') {
-    const { Screen } = minigames[round.gameId];
+    const { Screen } = viewsFor(round);
     const hot = players.find((p) => p.id === round.hotSeat);
     return html`<div class="round-frame">
-      <header><b>${round.title}</b><span class="stakes">Level ${round.level}, up to ${round.reward} points</span><span class="hot-tag"><${Avatar} look=${hot.look} size="1.8em" />Hot seat: ${hot.name}</span></header>
+      <header><b>${round.category.title}</b><span class="stakes">Level ${round.level}, up to ${round.reward} points</span><span class="hot-tag"><${Avatar} look=${hot.look} size="1.8em" />Hot seat: ${hot.name}</span></header>
       <${Screen} state=${state} round=${round} hot=${hot} />
     </div>`;
   }
@@ -46,10 +46,10 @@ const JoinCard = ({ code }) => html`<div class="join-card">
 </div>`;
 
 /** What the host can pick from. Looking only: the choice is the host's. */
-const GameGrid = ({ games }) => html`<section class="game-grid">
-  <h2>The host picks the next minigame</h2>
-  <ul>${games.map((g) => html`<li key=${g.id}>
-    <em>Level ${g.level}, up to ${g.reward} points</em><b>${g.title}</b><span>${g.tagline}</span>
+const CategoryGrid = ({ categories }) => categories.length > 0 && html`<section class="category-grid">
+  <h2>The host picks the next category</h2>
+  <ul>${categories.map((c) => html`<li key=${c.id}>
+    <em>Level ${c.level}, ${c.reward} pts</em><b>${c.title}</b><span>${c.tagline}</span>
   </li>`)}</ul>
 </section>`;
 
@@ -58,7 +58,7 @@ const Lobby = ({ state }) => html`<main class="scene lobby">
     <h1 class="logo">Box Party</h1>
     <p class="lead">${state.players.length ? `${state.players.length} in the room. Waiting for the host.` : 'Get your phone out and climb in.'}</p>
     <ul class="in-the-room">${state.players.map((p) => html`<li key=${p.id} ><${Avatar} look=${p.look} size="4em" /><span>${p.name}</span></li>`)}</ul>
-    <${GameGrid} games=${state.games} />
+    <${CategoryGrid} categories=${state.categories} />
   </div>
   <${JoinCard} code=${state.code} />
 </main>`;
@@ -74,7 +74,7 @@ function Scoreboard({ state }) {
         <span class="bar"><i style=${{ width: `${Math.max(0, (p.score / top) * 100)}%` }}></i></span><strong>${p.score}</strong>
       </li>`)}</ol>
     </div>
-    <aside><${GameGrid} games=${state.games} /><${JoinCard} code=${state.code} /></aside>
+    <aside><${CategoryGrid} categories=${state.categories} /><${JoinCard} code=${state.code} /></aside>
   </main>`;
 }
 

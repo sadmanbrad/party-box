@@ -1,19 +1,21 @@
 // Node entry point, for running the game on your own PC.
 // Rooms live in memory: restarting the server ends every game in progress.
-// The host's prompts are kept in data/prompts.json.
+// The host's prompts are kept in data/library.json.
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { createRoom } from './engine.js';
+import { createRoom, setCategories } from './engine.js';
 import { MAX_LIBRARY_REQUEST, libraryRequest } from './library.js';
+import { judgeAttempt, samePassword } from './password.js';
 import { joinQr } from './qr.js';
 import { broadcast, receive, rejectMissingRoom } from './room-core.js';
 import { ROOM_LIFETIME_MS, parseJson, randomRoomCode, roomCodeFrom } from './util.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DATA_DIR = process.env.DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url));
+const { HOST_PASSWORD } = process.env; // without one, anybody can host: fine on your own PC
 const MAX_ROOMS = 500;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
@@ -45,28 +47,50 @@ function newRoom() {
   return room;
 }
 
-const promptsFile = join(DATA_DIR, 'prompts.json');
-let savedSets = existsSync(promptsFile) ? JSON.parse(readFileSync(promptsFile, 'utf8')) : null;
+const libraryFile = join(DATA_DIR, 'library.json');
+let saved = existsSync(libraryFile) ? JSON.parse(readFileSync(libraryFile, 'utf8')) : null;
+let failures = []; // wrong host passwords
 
-/** The host's saved prompts. Any room's host key opens them. */
-async function prompts(request, code, json) {
-  if (!['GET', 'PUT', 'DELETE'].includes(request.method)) return json(405, { error: 'Method not allowed' });
-  const room = rooms.get(code);
-  if (!room || request.headers['x-host-key'] !== room.state.hostKey) return json(403, { error: 'Only the host can do that.' });
+/** The request's text, or null if there is too much of it. */
+async function readText(request, limit) {
   let text = '';
   request.setEncoding('utf8');
   for await (const chunk of request) {
     text += chunk;
-    if (text.length > MAX_LIBRARY_REQUEST) return json(413, { error: 'That set is too big.' });
+    if (text.length > limit) return null;
   }
-  const { status, body, save } = libraryRequest(savedSets, request.method, parseJson(text));
+  return text;
+}
+
+async function openRoom(request, json) {
+  const text = await readText(request, 1000);
+  if (HOST_PASSWORD) {
+    const right = await samePassword(HOST_PASSWORD, parseJson(text)?.password);
+    const verdict = judgeAttempt(right, failures);
+    failures = verdict.failures;
+    if (verdict.refusal) return json(verdict.refusal.status, { error: verdict.refusal.error });
+  }
+  const room = newRoom();
+  if (!room) return json(503, { error: 'Too many rooms right now.' });
+  json(200, { code: room.state.code, hostKey: room.state.hostKey });
+}
+
+/** The host's categories and prompts. Any room's host key opens them. */
+async function library(request, code, json) {
+  if (!['GET', 'PUT', 'DELETE'].includes(request.method)) return json(405, { error: 'Method not allowed' });
+  const room = rooms.get(code);
+  if (!room || request.headers['x-host-key'] !== room.state.hostKey) return json(403, { error: 'Only the host can do that.' });
+  const text = await readText(request, MAX_LIBRARY_REQUEST);
+  if (text === null) return json(413, { error: 'That is too much text.' });
+  const { status, body, save } = libraryRequest(saved, request.method, parseJson(text));
   if (save) {
     // Write beside it, then swap, so a crash can't leave half a file.
     mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(`${promptsFile}.new`, JSON.stringify(save, null, 2));
-    renameSync(`${promptsFile}.new`, promptsFile);
-    savedSets = save;
+    writeFileSync(`${libraryFile}.new`, JSON.stringify(save, null, 2));
+    renameSync(`${libraryFile}.new`, libraryFile);
+    saved = save;
   }
+  if (status === 200 && setCategories(room.state, body.categories)) broadcast(room);
   json(status, body);
 }
 
@@ -75,23 +99,17 @@ const server = createServer((request, response) => {
     response.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' });
     response.end(body);
   };
+  const json = (status, body) => reply(status, 'application/json', JSON.stringify(body));
+  const failed = (err) => {
+    console.error(err);
+    if (!response.headersSent) json(500, { error: 'Something went wrong on the server.' });
+  };
   const url = parseUrl(request);
   const code = url && roomCodeFrom(url);
 
-  if (url?.pathname === '/api/rooms' && request.method === 'POST') {
-    const room = newRoom();
-    if (!room) return reply(503, 'text/plain', 'Too many rooms right now');
-    const { code, hostKey } = room.state;
-    return reply(200, 'application/json', JSON.stringify({ code, hostKey }));
-  }
+  if (url?.pathname === '/api/rooms' && request.method === 'POST') return openRoom(request, json).catch(failed);
   if (code && url.pathname === '/api/qr') return reply(200, 'image/svg+xml', joinQr(url.origin, code));
-  if (code && url.pathname === '/api/prompts') {
-    const json = (status, body) => reply(status, 'application/json', JSON.stringify(body));
-    return prompts(request, code, json).catch((err) => {
-      console.error(err);
-      if (!response.headersSent) json(500, { error: 'Something went wrong on the server.' });
-    });
-  }
+  if (code && url.pathname === '/api/library') return library(request, code, json).catch(failed);
   const file = url && files.get(url.pathname);
   if (file) return reply(200, TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(file));
   reply(404, 'text/plain', 'Not found');

@@ -15,7 +15,7 @@ function PlayerEntry({ round, hot, isHot, send }) {
     return html`<section class="center"><h1 class="entry-text">${current.text}</h1><p>${hot.name} is trying to match the host. Heckle freely.</p></section>`;
   }
   return html`<section class="stack">
-    <p>What level did the host give this?</p>
+    <p>What number did the host give this?</p>
     <h1 class="entry-text">${current.text}</h1>
     <${Spectrum} prompt=${prompt} />
     <${LevelPad} label="Your guess" value=${current.guess} onPick=${(level) => send({ t: 'guess', entryId: current.id, level })} />
@@ -30,10 +30,10 @@ function HostEntry({ round, hot, act, finished }) {
   }
   const ready = current.hostLocked && current.guessLocked;
   return html`<${Spectrum} prompt=${prompt} />
-    <${LevelPad} label="Your level" value=${current.hostLevel} onPick=${(level) => act({ t: 'hostLevel', level })} />
+    <${LevelPad} label="Your number" value=${current.hostLevel} onPick=${(level) => act({ t: 'hostLevel', level })} />
     <p>${current.guessLocked ? `${hot.name} has locked in.` : `${hot.name} is still choosing.`} Your number stays secret until you reveal it.</p>
     <button class="primary" disabled=${!ready} onClick=${() => act({ t: 'reveal' })}>
-      ${ready ? 'Reveal' : current.hostLocked ? `Waiting for ${hot.name}` : 'Pick your level first'}
+      ${ready ? 'Reveal' : current.hostLocked ? `Waiting for ${hot.name}` : 'Pick your number first'}
     </button>`;
 }
 

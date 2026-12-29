@@ -20,7 +20,22 @@ npm on your PC.
 
 4. When the build finishes, the address is `https://party-box.<you>.workers.dev`.
 
-After that, every push to `main` deploys itself. A deploy during a party makes
+## Set the host password
+
+Creating a room needs a password, so guests can't host or see your prompts. Until you
+set one, nobody can create a room.
+
+1. In the Cloudflare dashboard, open **Workers & Pages**, then `party-box`.
+2. Open **Settings** and find **Variables and Secrets**. Select **Add**.
+3. Choose the type **Secret**, name it exactly `HOST_PASSWORD`, and type your password as the value.
+4. Select **Deploy**.
+
+To change it later, edit the same secret. After 20 wrong tries, creating rooms is
+blocked for 10 minutes; rooms that are already open aren't affected.
+
+## Updates and limits
+
+Every push to `main` deploys itself. A deploy during a party makes
 everyone reconnect for a moment, but scores are kept.
 
 To deploy from your PC instead (needs [Node.js](https://nodejs.org)), run
@@ -32,7 +47,7 @@ the game would stop until midnight UTC; you would not be charged.
 
 ## On the night
 
-1. Open `/host` on your phone or laptop and tap **Create a room**.
+1. Open `/host` on your phone or laptop, enter the host password and tap **Create a room**.
    **Bookmark that page:** the address contains your private host key. Anyone who
    has the full link is the host, so don't share it or put it on the TV.
 2. On the computer connected to the TV, open `/screen` and enter the room code.
