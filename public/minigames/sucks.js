@@ -2,8 +2,6 @@ import { html } from '../vendor/preact.js';
 import { Avatar, plus } from '../ui.js';
 import { entryRoundViews } from './entry-round.js';
 
-const question = () => 'Name a household object that is clearly terrible';
-
 function PlayerEntry({ round, hot, isHot }) {
   const { current } = round;
   if (current.points !== null) {
@@ -38,7 +36,7 @@ function ScreenEntry({ round, hot, finished }) {
       ${finished && html`<div class=${`stamp ${current.bought ? 'sold' : 'passed'}`}>${current.bought ? 'Sold' : 'Pass'}</div>`}
     </div>
     <p class="lead foot">${finished
-      ? html`<span class="points">${plus(current.points)}</span> <small>Brought to you by ${current.byName}</small>`
+      ? html`<span class="points">${plus(current.points)}</span>`
       : 'Would you buy it?'}</p>
   </section>`;
 }
@@ -46,5 +44,5 @@ function ScreenEntry({ round, hot, finished }) {
 const ResultMark = ({ result }) => html`<span class="mark">${result.bought ? 'Sold' : 'Pass'}</span>`;
 
 export const { Player, Host, Screen } = entryRoundViews({
-  ask: 'Write your object', question, PlayerEntry, HostEntry, ScreenEntry, ResultMark,
+  PlayerEntry, HostEntry, ScreenEntry, ResultMark,
 });

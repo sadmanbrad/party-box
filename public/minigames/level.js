@@ -2,8 +2,6 @@ import { html } from '../vendor/preact.js';
 import { Avatar, LevelPad, Spectrum, plus } from '../ui.js';
 import { entryRoundViews } from './entry-round.js';
 
-const question = (round) => round.prompt.topic || `Something between "${round.prompt.low}" and "${round.prompt.high}"`;
-
 function PlayerEntry({ round, hot, isHot, send }) {
   const { current, prompt } = round;
   if (current.points !== null) {
@@ -42,7 +40,7 @@ function HostEntry({ round, hot, act, finished }) {
 function ScreenEntry({ round, hot, finished }) {
   const { current, prompt, index, total } = round;
   return html`<section class="scene level-scene">
-    <p class="lead">${question(round)} <span>${index + 1} of ${total}</span></p>
+    <p class="lead">${prompt.topic} <span>${index + 1} of ${total}</span></p>
     <h1 class="entry-card">${current.text}</h1>
     <div class="stairs">
       ${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => html`<div key=${n} class=${`stair ${finished && n === current.hostLevel ? 'hit' : ''}`} style=${{ '--n': n }}>
@@ -56,7 +54,7 @@ function ScreenEntry({ round, hot, finished }) {
     <div class="stairs-foot">
       <b>${prompt.low}</b>
       ${finished
-        ? html`<span class="points">${plus(current.points)}</span><small>Written by ${current.byName}</small>`
+        ? html`<span class="points">${plus(current.points)}</span>`
         : html`<span class=${`lock ${current.hostLocked ? 'on' : ''}`}>Host ${current.hostLocked ? 'locked in' : 'is choosing…'}</span>
                <span class=${`lock ${current.guessLocked ? 'on' : ''}`}>${hot.name} ${current.guessLocked ? 'locked in' : 'is choosing…'}</span>`}
       <b>${prompt.high}</b>
@@ -67,5 +65,5 @@ function ScreenEntry({ round, hot, finished }) {
 const ResultMark = ({ result }) => html`<span class="mark">Host ${result.hostLevel}, guess ${result.guess}</span>`;
 
 export const { Player, Host, Screen } = entryRoundViews({
-  ask: 'Write your answer', question, PlayerEntry, HostEntry, ScreenEntry, ResultMark,
+  PlayerEntry, HostEntry, ScreenEntry, ResultMark,
 });

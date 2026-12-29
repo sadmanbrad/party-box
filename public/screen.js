@@ -31,7 +31,7 @@ function Scene({ state }) {
     const { Screen } = minigames[round.gameId];
     const hot = players.find((p) => p.id === round.hotSeat);
     return html`<div class="round-frame">
-      <header><b>${round.title}</b><span class="hot-tag"><${Avatar} look=${hot.look} size="1.8em" />${hot.name} is in the hot seat</span></header>
+      <header><b>${round.title}</b><span class="stakes">Level ${round.level}, up to ${round.reward} points</span><span class="hot-tag"><${Avatar} look=${hot.look} size="1.8em" />Hot seat: ${hot.name}</span></header>
       <${Screen} state=${state} round=${round} hot=${hot} />
     </div>`;
   }
@@ -45,11 +45,20 @@ const JoinCard = ({ code }) => html`<div class="join-card">
   <strong>${code}</strong>
 </div>`;
 
+/** What the host can pick from. Looking only: the choice is the host's. */
+const GameGrid = ({ games }) => html`<section class="game-grid">
+  <h2>The host picks the next minigame</h2>
+  <ul>${games.map((g) => html`<li key=${g.id}>
+    <em>Level ${g.level}, up to ${g.reward} points</em><b>${g.title}</b><span>${g.tagline}</span>
+  </li>`)}</ul>
+</section>`;
+
 const Lobby = ({ state }) => html`<main class="scene lobby">
   <div>
     <h1 class="logo">Box Party</h1>
-    <p class="lead">${state.players.length ? `${state.players.length} in the room. The host starts when everyone's here.` : 'Get your phone out and climb in.'}</p>
-    <ul class="writers">${state.players.map((p) => html`<li key=${p.id} class="done"><${Avatar} look=${p.look} size="4em" /><span>${p.name}</span></li>`)}</ul>
+    <p class="lead">${state.players.length ? `${state.players.length} in the room. Waiting for the host.` : 'Get your phone out and climb in.'}</p>
+    <ul class="in-the-room">${state.players.map((p) => html`<li key=${p.id} ><${Avatar} look=${p.look} size="4em" /><span>${p.name}</span></li>`)}</ul>
+    <${GameGrid} games=${state.games} />
   </div>
   <${JoinCard} code=${state.code} />
 </main>`;
@@ -60,12 +69,12 @@ function Scoreboard({ state }) {
   return html`<main class="scene scoreboard">
     <div>
       <h1>After round ${state.roundNo}</h1>
-      <ol class=${list.length > 8 ? 'two-columns' : ''}>${list.map((p) => html`<li key=${p.id}>
+      <ol>${list.map((p) => html`<li key=${p.id}>
         <span class="rank">${p.rank}</span><${Avatar} look=${p.look} size="2.2em" /><span class="name">${p.name}</span>
         <span class="bar"><i style=${{ width: `${Math.max(0, (p.score / top) * 100)}%` }}></i></span><strong>${p.score}</strong>
       </li>`)}</ol>
     </div>
-    <${JoinCard} code=${state.code} />
+    <aside><${GameGrid} games=${state.games} /><${JoinCard} code=${state.code} /></aside>
   </main>`;
 }
 

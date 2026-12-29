@@ -31,6 +31,11 @@ export class Room extends DurableObject {
     return true;
   }
 
+  /** Called by the worker: may this key act as the host? */
+  isHost(key) {
+    return !!this.state && key === this.state.hostKey;
+  }
+
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected a WebSocket', { status: 426 });

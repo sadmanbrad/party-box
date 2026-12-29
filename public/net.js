@@ -82,7 +82,7 @@ function openRoom({ code, hello, onState, onError, onOnline }) {
 }
 
 /** These mean "you are not in the room", as opposed to "that button did nothing". */
-const REFUSED = new Set(['no-room', 'bad-key', 'kicked', 'need-name', 'name-taken', 'name-offline']);
+const REFUSED = new Set(['no-room', 'bad-key', 'kicked', 'need-name', 'name-taken', 'name-offline', 'full']);
 
 /**
  * session: { code, hello } to be connected, or null.

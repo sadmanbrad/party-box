@@ -11,6 +11,8 @@ main.scene { height: 100vh; }
 .lead span:not(.points) { background: var(--ink); padding: .1em .6em; border-radius: .2em; font-size: 1.1rem; }
 
 .round-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.round-frame > header > * { white-space: nowrap; }
+.stakes { font: 700 1.2rem/1 var(--body); }
 .round-frame > header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem 0; font: 400 1.4rem/1 var(--display); }
 .hot-tag { display: flex; align-items: center; gap: .5rem; background: var(--hot); color: var(--ink); padding: .4rem 1rem .4rem .6rem; border-radius: .3rem; font: 700 1.2rem/1 var(--body); }
 .ticker { display: flex; justify-content: space-between; align-items: center; gap: 2rem; background: var(--ink); padding: .5rem 2rem; font-size: 1rem; white-space: nowrap; }
@@ -19,38 +21,36 @@ main.scene { height: 100vh; }
 
 /* Lobby and scoreboard */
 .lobby, .scoreboard { flex-direction: row; align-items: center; gap: 4rem; text-align: left; }
-.lobby > div:first-child, .scoreboard > div:first-child { flex: 1; min-width: 0; display: grid; gap: 1.5rem; }
-.lobby .logo { font-size: 5rem; line-height: 1; white-space: nowrap; }
+.lobby > div:first-child, .scoreboard > div:first-child { flex: 1; min-width: 0; display: grid; gap: 1.3rem; }
+.lobby .logo { font-size: 4rem; line-height: 1; white-space: nowrap; }
 .lobby .lead { justify-content: start; }
-.lobby .writers { justify-content: start; }
-.lobby .writers:has(li:nth-child(9)) { font-size: .8rem; gap: .6rem 1rem; }
-.lobby .writers:has(li:nth-child(19)) { font-size: .62rem; gap: .4rem .8rem; }
+.in-the-room { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem .8rem; }
+.in-the-room li { display: grid; justify-items: center; font-weight: 700; }
+.in-the-room span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .join-card { background: var(--kraft); color: var(--ink); padding: 1.4rem; border-radius: .4rem; text-align: center; font-size: 1.2rem; display: grid; gap: .8rem; width: 19rem; box-shadow: 0 1rem 0 var(--kraft-dark); }
 .join-card img { width: 100%; display: block; background: #fff; border-radius: .2rem; }
 .join-card p { overflow-wrap: anywhere; }
 .join-card strong { font: 400 3.8rem/1 var(--display); letter-spacing: .1em; margin-right: -.1em; }
-.scoreboard .join-card { width: 14rem; font-size: .9rem; }
-.scoreboard .join-card strong { font-size: 2.2rem; }
-.scoreboard ol { display: grid; gap: .5rem 2.5rem; font-size: 1.5rem; }
-.scoreboard ol.two-columns { grid-template-columns: 1fr 1fr; font-size: 1.2rem; gap: .3rem 2.5rem; }
-.scoreboard li { display: grid; grid-template-columns: 1.6em 2.2em 7em 1fr 3em; align-items: center; gap: .6em; }
-.scoreboard .two-columns li { grid-template-columns: 1.6em 2.2em 1fr 3em; }
-.scoreboard .two-columns .bar { display: none; }
+.scoreboard .join-card { width: 100%; grid-template-columns: 8rem 1fr; gap: .4rem 1.2rem; padding: 1rem; font-size: 1.1rem; box-shadow: 0 .6rem 0 var(--kraft-dark); }
+.scoreboard .join-card img { grid-row: 1 / 3; }
+.scoreboard .join-card p { align-self: end; }
+.scoreboard .join-card strong { font-size: 2.8rem; }
+.scoreboard ol { display: grid; gap: .45rem; font-size: 1.2rem; }
+.scoreboard ol li { display: grid; grid-template-columns: 1.6em 2.2em 7em 1fr 3em; align-items: center; gap: .6em; }
 .rank { font-family: var(--display); }
 .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { height: 1.1em; background: var(--blue-deep); border-radius: .2em; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--yellow); transition: width .8s ease-out; }
-.scoreboard strong { text-align: right; font-family: var(--display); font-weight: 400; }
+.scoreboard ol strong { text-align: right; font-family: var(--display); font-weight: 400; }
 
-/* Everyone writing */
-.submit-scene { justify-content: safe center; gap: 2rem; }
-.submit-scene .spectrum { font-size: 1.7rem; width: 80%; }
-.writers { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem 1.8rem; font-size: 1.15rem; }
-.writers li { display: grid; justify-items: center; font-weight: 700; opacity: .55; transition: opacity .3s; }
-.writers li.done { opacity: 1; }
-.writers em { font-style: normal; font-size: .95rem; }
-.writers .done em { color: var(--yellow); }
-.writers:has(li:nth-child(13)) { font-size: .85rem; gap: .6rem 1.2rem; }
+.scoreboard { gap: 3rem; }
+.scoreboard > aside { width: 26rem; display: grid; gap: 2.2rem; }
+.game-grid { width: 100%; display: grid; gap: .7rem; text-align: left; }
+.game-grid h2 { font-size: 1.2rem; }
+.game-grid ul { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem .9rem; }
+.game-grid li { background: var(--kraft); color: var(--ink); border-radius: .3rem; box-shadow: 0 .45rem 0 var(--kraft-dark); padding: .8rem .9rem; display: grid; grid-template-rows: auto 1fr; gap: .3rem; align-content: start; }
+.game-grid em { font-style: normal; font-weight: 700; }
+.game-grid b { font: 400 1.25rem/1.15 var(--display); }
 
 /* Get on my level */
 .level-scene { padding-bottom: 1rem; gap: .8rem; }

@@ -17,14 +17,6 @@ export function newId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function shuffle(items) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
-
 export const ROOM_LIFETIME_MS = 24 * 60 * 60 * 1000; // unused rooms are deleted after a day
 
 // No vowels or look-alikes: easy to read off a TV, and can't spell anything rude.
@@ -39,4 +31,9 @@ export function randomRoomCode() {
 export function roomCodeFrom(url) {
   const code = (url.searchParams.get('room') ?? '').toUpperCase();
   return /^[A-Z]{4}$/.test(code) ? code : null;
+}
+
+/** Parse JSON from outside; null if it isn't any. */
+export function parseJson(text) {
+  try { return JSON.parse(text); } catch { return null; }
 }

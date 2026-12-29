@@ -1,7 +1,8 @@
-import { html, render, useState } from './vendor/preact.js';
+import { html, render, useEffect, useState } from './vendor/preact.js';
 import { roomFromUrl, store, useKeepAwake, useRoom } from './net.js';
 import { Avatar, Status, ranked } from './ui.js';
 import { minigames } from './minigames/index.js';
+import { PromptEditor, SetSummary, useLibrary } from './prompts.js';
 
 // The host key travels after the #, which browsers never send to the server or
 // in referrers. Whoever has the full link is the host.
@@ -14,6 +15,9 @@ function App() {
     return code && key ? { code, hello: { role: 'host', key } } : null;
   });
   const { state, online, notice, refused, send } = useRoom(session);
+  const library = useLibrary(session);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => scrollTo(0, 0), [editing]);
   useKeepAwake();
 
   const open = (code, key) => {
@@ -25,13 +29,21 @@ function App() {
   if (!session || refused) return html`<${Start} refused=${refused} onOpen=${open} />`;
   if (!state) return html`<main class="center"><p>Connecting…</p></main>`;
 
+  const showEditor = editing && state.phase !== 'round';
   return html`<div class="host">
     <${Status} online=${online} notice=${notice} />
     <header>
       <b class="logo">${state.code}</b>
-      <a href=${`/screen?room=${state.code}`} target="_blank">Open big screen</a>
+      <nav>
+        ${state.phase !== 'round' && html`<button class="quiet small" onClick=${() => setEditing(!editing)}>${editing ? 'Back' : 'Your prompts'}</button>`}
+        <a href=${`/screen?room=${state.code}`} target="_blank">Open big screen</a>
+      </nav>
     </header>
-    <main><${Stage} key=${`${state.phase}-${state.roundNo}`} state=${state} send=${send} /></main>
+    <main>
+      <!-- Hidden rather than removed, so switching never loses a choice or a half-written set. -->
+      <div hidden=${showEditor}><${Stage} key=${`${state.phase}-${state.roundNo}`} state=${state} send=${send} library=${library} onEditPrompts=${() => setEditing(true)} /></div>
+      <div hidden=${!showEditor}><${PromptEditor} games=${state.games} library=${library} onClose=${() => setEditing(false)} /></div>
+    </main>
     <aside>
       <${Players} state=${state} send=${send} />
       <${GameControls} state=${state} send=${send} />
@@ -69,12 +81,12 @@ function Start({ refused, onOpen }) {
   </main>`;
 }
 
-function Stage({ state, send }) {
+function Stage({ state, send, library, onEditPrompts }) {
   if (state.phase === 'round') {
     const { round } = state;
     const { Host } = minigames[round.gameId];
     const hot = state.players.find((p) => p.id === round.hotSeat);
-    return html`<p class="now-playing"><${Avatar} look=${hot.look} /> <span><b>${hot.name}</b> is in the hot seat<br />${round.title}</span></p>
+    return html`<p class="now-playing"><${Avatar} look=${hot.look} /> <span><b>${hot.name}</b> is in the hot seat<br />${round.title}, level ${round.level}</span></p>
       <${Host} state=${state} round=${round} hot=${hot} send=${send} />`;
   }
   if (state.phase === 'final') {
@@ -84,34 +96,34 @@ function Stage({ state, send }) {
   }
   if (!state.players.length) {
     return html`<section class="stack"><h1>Waiting for players</h1>
-      <p>Put the big screen on the TV. Players scan its QR code, or go to <b>${location.host}</b> and enter <b>${state.code}</b>.</p></section>`;
+      <p>Put the big screen on the TV. Players scan its QR code, or go to <b>${location.host}</b> and enter <b>${state.code}</b>.</p>
+      <button class="quiet" onClick=${onEditPrompts}>Prepare your prompts</button></section>`;
   }
-  return html`<${RoundSetup} state=${state} send=${send} />`;
+  return html`<${RoundSetup} state=${state} send=${send} library=${library} onEditPrompts=${onEditPrompts} />`;
 }
 
-const randomFrom = (list, not) => {
-  const others = list.filter((x) => x !== not);
-  return others[Math.floor(Math.random() * others.length)] ?? list[0];
-};
+/** Best set for this moment: not played yet tonight, then closest to the level, easier before harder. */
+function bestFirst(sets, game, used) {
+  const rank = (s) => [used.has(s.id) ? 1 : 0, Math.abs(s.level - game.level), s.level];
+  return [...sets].sort((a, b) => {
+    const [x, y] = [rank(a), rank(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+}
 
-function RoundSetup({ state, send }) {
+function RoundSetup({ state, send, library, onEditPrompts }) {
   const [gameId, setGameId] = useState(null);
   const [pickedSeat, setPickedSeat] = useState(null);
-  const [prompt, setPrompt] = useState(null);
+  const [pickedSet, setPickedSet] = useState(null);
 
   const game = state.games.find((g) => g.id === gameId);
   // Unless you choose, it's the turn of whoever has been up least.
   const fewest = Math.min(...state.players.map((p) => p.turns));
   const hotSeat = state.players.find((p) => p.id === pickedSeat) ?? state.players.find((p) => p.turns === fewest);
 
-  const pickGame = (g) => {
-    setGameId(g.id);
-    setPrompt(g.prompts && { ...randomFrom(g.prompts) });
-  };
-  const shufflePrompt = () => setPrompt({ ...randomFrom(game.prompts.filter((p) => p.topic !== prompt.topic)) });
-  const field = (key, label, max) => html`<label class="field">${label}
-    <input value=${prompt[key]} maxlength=${max} onInput=${(e) => setPrompt({ ...prompt, [key]: e.target.value })} />
-  </label>`;
+  const used = new Set(state.usedSets);
+  const sets = game && library.sets ? bestFirst(library.sets.filter((s) => s.gameId === gameId), game, used) : [];
+  const set = sets.find((s) => s.id === pickedSet) ?? sets[0];
 
   return html`<section class="stack">
     <h1>Round ${state.roundNo + 1}</h1>
@@ -120,16 +132,20 @@ function RoundSetup({ state, send }) {
       <${Avatar} look=${p.look} size="1.8em" />${p.name}${!p.online && ' (away)'}
     </button>`)}</div>
     <h2>Minigame</h2>
-    <div class="games">${state.games.map((g) => html`<button key=${g.id} type="button" aria-pressed=${g.id === gameId} onClick=${() => pickGame(g)}>
-      <b>${g.title}</b><span>${g.howTo}</span>
+    <div class="games">${state.games.map((g) => html`<button key=${g.id} type="button" aria-pressed=${g.id === gameId} onClick=${() => setGameId(g.id)}>
+      <b>${g.title}</b><em>Level ${g.level}, up to ${g.reward} points each</em><span>${g.howTo}</span>
     </button>`)}</div>
-    ${game && prompt && html`<div class="prompt-editor">
-      <div class="row"><h2>Spectrum</h2><button type="button" class="quiet small" onClick=${shufflePrompt}>Shuffle</button></div>
-      ${field('topic', 'Everyone writes…', 60)}
-      <div class="pair">${field('low', 'Level 1 means', 40)}${field('high', 'Level 10 means', 40)}</div>
+    ${game && html`<div class="library">
+      <div class="row"><h2>Prompts</h2><button type="button" class="quiet small" onClick=${onEditPrompts}>Edit prompts</button></div>
+      ${!library.sets && html`<p>Loading your prompts…</p>`}
+      ${library.sets && !sets.length && html`<p>You have no prompts for this minigame yet.</p>`}
+      ${set && set.level !== game.level && html`<p>${used.has(set.id) ? "You've played everything here." : `Nothing new at level ${game.level}, so this is the closest.`} It still pays level ${game.level} points.</p>`}
+      <ul class="sets">${sets.map((s) => html`<li key=${s.id}><button type="button" aria-pressed=${s === set} onClick=${() => setPickedSet(s.id)}>
+        <${SetSummary} set=${s} used=${used.has(s.id)} />
+      </button></li>`)}</ul>
     </div>`}
-    <div class="actions"><button class="primary" disabled=${!game} onClick=${() => send({ t: 'startRound', gameId, hotSeat: hotSeat.id, prompt })}>
-      ${game ? `Start with ${hotSeat.name}` : 'Pick a minigame'}
+    <div class="actions"><button class="primary" disabled=${!set} onClick=${() => send({ t: 'startRound', gameId, hotSeat: hotSeat.id, set })}>
+      ${!game ? 'Pick a minigame' : set ? `Start with ${hotSeat.name}` : 'No prompts to play'}
     </button></div>
   </section>`;
 }

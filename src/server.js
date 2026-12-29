@@ -1,16 +1,19 @@
 // Node entry point, for running the game on your own PC.
 // Rooms live in memory: restarting the server ends every game in progress.
+// The host's prompts are kept in data/prompts.json.
 import { createServer } from 'node:http';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createRoom } from './engine.js';
+import { MAX_LIBRARY_REQUEST, libraryRequest } from './library.js';
 import { joinQr } from './qr.js';
 import { broadcast, receive, rejectMissingRoom } from './room-core.js';
-import { ROOM_LIFETIME_MS, randomRoomCode, roomCodeFrom } from './util.js';
+import { ROOM_LIFETIME_MS, parseJson, randomRoomCode, roomCodeFrom } from './util.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
+const DATA_DIR = process.env.DATA_DIR ?? fileURLToPath(new URL('../data', import.meta.url));
 const MAX_ROOMS = 500;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
@@ -42,6 +45,31 @@ function newRoom() {
   return room;
 }
 
+const promptsFile = join(DATA_DIR, 'prompts.json');
+let savedSets = existsSync(promptsFile) ? JSON.parse(readFileSync(promptsFile, 'utf8')) : null;
+
+/** The host's saved prompts. Any room's host key opens them. */
+async function prompts(request, code, json) {
+  if (!['GET', 'PUT', 'DELETE'].includes(request.method)) return json(405, { error: 'Method not allowed' });
+  const room = rooms.get(code);
+  if (!room || request.headers['x-host-key'] !== room.state.hostKey) return json(403, { error: 'Only the host can do that.' });
+  let text = '';
+  request.setEncoding('utf8');
+  for await (const chunk of request) {
+    text += chunk;
+    if (text.length > MAX_LIBRARY_REQUEST) return json(413, { error: 'That set is too big.' });
+  }
+  const { status, body, save } = libraryRequest(savedSets, request.method, parseJson(text));
+  if (save) {
+    // Write beside it, then swap, so a crash can't leave half a file.
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(`${promptsFile}.new`, JSON.stringify(save, null, 2));
+    renameSync(`${promptsFile}.new`, promptsFile);
+    savedSets = save;
+  }
+  json(status, body);
+}
+
 const server = createServer((request, response) => {
   const reply = (status, type, body) => {
     response.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' });
@@ -57,6 +85,13 @@ const server = createServer((request, response) => {
     return reply(200, 'application/json', JSON.stringify({ code, hostKey }));
   }
   if (code && url.pathname === '/api/qr') return reply(200, 'image/svg+xml', joinQr(url.origin, code));
+  if (code && url.pathname === '/api/prompts') {
+    const json = (status, body) => reply(status, 'application/json', JSON.stringify(body));
+    return prompts(request, code, json).catch((err) => {
+      console.error(err);
+      if (!response.headersSent) json(500, { error: 'Something went wrong on the server.' });
+    });
+  }
   const file = url && files.get(url.pathname);
   if (file) return reply(200, TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(file));
   reply(404, 'text/plain', 'Not found');

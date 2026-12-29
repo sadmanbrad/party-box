@@ -3,22 +3,31 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 let site = process.env.SITE;
 let server;
+const dataDir = mkdtempSync(join(tmpdir(), 'party-box-test-')); // never the real prompts
 const open = [];
 
-before(async () => {
-  if (site) return;
-  server = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, PORT: '0' } });
+const startServer = async () => {
+  server = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, PORT: '0', DATA_DIR: dataDir } });
   site = await new Promise((resolve, reject) => {
     server.stdout.on('data', (out) => resolve(String(out).match(/http:\S+/)[0]));
     server.stderr.on('data', (err) => reject(new Error(String(err))));
   });
-});
-after(() => {
+};
+before(async () => { if (!site) await startServer(); });
+after(async () => {
   for (const ws of open) ws.close();
-  server?.kill();
+  if (server) {
+    const exited = new Promise((r) => server.once('exit', r));
+    server.kill();
+    await exited;
+  }
+  rmSync(dataDir, { recursive: true, force: true });
 });
 
 /** A client that remembers messages, so nothing is missed between awaits. */
@@ -67,16 +76,13 @@ test('a round over the network, with a dropped phone, a wrong key and a kick', a
   await intruder.until((c) => c.error?.code === 'bad-key', 'the wrong key is refused');
   ann.send({ t: 'adjustScore', playerId: ann.state.you, delta: 999 });
 
-  host.send({ t: 'startRound', gameId: 'sucks', hotSeat: ann.state.you });
+  host.send({ t: 'startRound', gameId: 'sucks', hotSeat: ann.state.you, set: { items: ['Soup shoes'], title: 'Shoes' } });
   await bob.until((c) => c.state.phase === 'round', 'the round starts');
   const bobId = bob.state.you;
   bob.ws.close();
   await screen.until((c) => c.state.players.some((p) => !p.online), 'Bob shows as away');
   bob = await player(code, 'Bob');
   await bob.until((c) => c.state?.you === bobId, 'Bob gets his seat back');
-  bob.send({ t: 'submit', text: 'Soup shoes' });
-  await host.until((c) => c.state.round.queue?.length === 1, 'the entry reaches the host');
-  host.send({ t: 'startPlay' });
   await screen.until((c) => c.state.round.current?.text === 'Soup shoes', 'the entry is on screen');
   host.send({ t: 'verdict', entryId: host.state.round.current.id, buy: true });
   await ann.until((c) => c.state.players.find((p) => p.id === c.state.you).score === 100, 'Ann is paid, and only that');
@@ -86,6 +92,31 @@ test('a round over the network, with a dropped phone, a wrong key and a kick', a
   host.send({ t: 'kick', playerId: bobId });
   await bob.until((c) => c.closed === 4003, 'Bob is disconnected');
   await screen.until((c) => c.state.players.length === 1, 'Bob is gone');
+});
+
+test('prompts are for the host only, shared between rooms, and survive a restart', async () => {
+  const api = async ({ code, hostKey }, method = 'GET', set) => {
+    const response = await fetch(`${site}/api/prompts?room=${code}`, { method, headers: { 'x-host-key': hostKey }, body: set && JSON.stringify(set) });
+    return { status: response.status, ...(await response.json()) };
+  };
+  const room = await newRoom();
+  assert.equal((await api({ ...room, hostKey: 'guess' })).status, 403);
+  assert.equal((await api({ ...room, code: 'AAAA' })).status, 403);
+
+  const title = `Test ${Date.now()}`;
+  assert.equal((await api(room, 'PUT', { gameId: 'sucks', level: 9, title, items: ['é wet sock'] })).status, 400);
+  const saved = (await api(room, 'PUT', { gameId: 'sucks', level: 2, title, items: ['é wet sock'] })).sets.at(-1);
+  assert.equal(saved.title, title);
+
+  if (server) {
+    const exited = new Promise((r) => server.once('exit', r));
+    server.kill();
+    await exited;
+    await startServer();
+  }
+  const later = await newRoom();
+  assert.deepEqual((await api(later)).sets.at(-1), saved);
+  assert.ok(!(await api(later, 'DELETE', { id: saved.id })).sets.some((s) => s.id === saved.id));
 });
 
 test('a room that does not exist says so', async () => {

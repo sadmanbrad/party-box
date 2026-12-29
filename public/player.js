@@ -88,7 +88,7 @@ function JoinForm({ refused, onJoin }) {
         ? html`<button class="primary" type="button" onClick=${() => onJoin(code, name.trim(), true)}>Yes, that's me</button>`
         : html`<button class="primary" disabled=${code.length !== 4 || !name.trim()}>Join</button>`}
     </form>
-    <p class="other-roles"><a href="/host">Host a game</a><a href="/screen">Open the big screen</a></p>
+    <p class="other-roles"><a href="/screen">Open the big screen</a></p>
   </main>`;
 }
 

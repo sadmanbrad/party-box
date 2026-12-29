@@ -3,7 +3,7 @@
 import * as engine from './engine.js';
 
 const OPEN = 1;
-const MAX_MESSAGE_LENGTH = 4000;
+const MAX_MESSAGE_LENGTH = 8000; // starting a round sends a whole prompt set
 
 /**
  * room must provide:

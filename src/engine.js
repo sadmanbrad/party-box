@@ -9,12 +9,14 @@ import { minigames } from './minigames/index.js';
 
 export { GameError };
 
-const MAX_PLAYERS = 30;
+const MAX_PLAYERS = 8; // the big screen is laid out for this many
 const MAX_NAME = 14;
+export const MAX_LEVEL = 5; // of difficulty; a minigame goes up one each time it is played
+const RAISE_PER_LEVEL = 0.5; // level 1 pays 100%, level 2 150%, ... level 5 300%
 const LOOKS = 24; // avatar variants, drawn in public/ui.js
 
 export function createRoom(code, hostKey) {
-  return { code, hostKey, phase: 'lobby', roundNo: 0, players: [], round: null, updatedAt: Date.now() };
+  return { code, hostKey, phase: 'lobby', roundNo: 0, players: [], round: null, plays: {}, usedSets: [], updatedAt: Date.now() };
 }
 
 /**
@@ -41,7 +43,7 @@ export function join(state, { token, name, claim }, online = new Set()) {
     return sameName;
   }
 
-  if (state.players.length >= MAX_PLAYERS) throw new GameError('This room is full.');
+  if (state.players.length >= MAX_PLAYERS) throw new GameError(`This room is full (${MAX_PLAYERS} players).`, 'full');
   const used = new Set(state.players.map((p) => p.look));
   let look = 0;
   while (used.has(look)) look++;
@@ -67,13 +69,13 @@ export function hostAction(state, msg) {
       hotSeat.turns++;
       state.roundNo++;
       state.phase = 'round';
-      state.round = { gameId: game.id, hotSeat: hotSeat.id, points: 0, ...round };
+      state.round = {
+        gameId: game.id, hotSeat: hotSeat.id, level: levelOf(state, game.id), setId: msg.set.id, points: 0, ...round,
+      };
       return;
     }
     case 'endRound': // finish normally, or bail out halfway; points earned so far stay
-      if (state.phase !== 'round') return;
-      state.phase = 'lobby';
-      state.round = null;
+      if (state.phase === 'round') closeRound(state);
       return;
     case 'adjustScore': {
       const delta = Math.trunc(Number(msg.delta));
@@ -84,10 +86,7 @@ export function hostAction(state, msg) {
     case 'kick': {
       const { id } = findPlayer(state, msg.playerId);
       state.players = state.players.filter((p) => p.id !== id);
-      if (state.round?.hotSeat === id) {
-        state.phase = 'lobby';
-        state.round = null;
-      }
+      if (state.round?.hotSeat === id) closeRound(state);
       return { kicked: id };
     }
     case 'showFinal':
@@ -100,6 +99,8 @@ export function hostAction(state, msg) {
       if (state.phase === 'round') return;
       state.phase = 'lobby';
       state.roundNo = 0;
+      state.plays = {};
+      state.usedSets = [];
       for (const p of state.players) p.score = p.turns = 0;
       return;
     default:
@@ -116,21 +117,35 @@ export function viewFor(state, viewer, online = new Set()) {
     you: viewer.role === 'player' ? viewer.id : null,
     players: state.players.map(({ token, ...p }) => ({ ...p, online: online.has(p.id) })),
     round: null,
+    games: Object.values(minigames).map(({ id, title, tagline, howTo, prompts }) => ({
+      id, title, tagline, howTo, prompts, level: levelOf(state, id), reward: 100 * raise(levelOf(state, id)),
+    })),
   };
   if (state.round) {
-    const { gameId, hotSeat, points } = state.round;
+    const { gameId, hotSeat, points, level } = state.round;
     const { title, tagline } = minigames[gameId];
     view.round = {
-      gameId, title, tagline, hotSeat, points,
+      gameId, title, tagline, hotSeat, points, level, reward: 100 * raise(level),
       ...minigames[gameId].view(context(state), viewer),
     };
   }
-  if (viewer.role === 'host') {
-    view.games = Object.values(minigames).map(({ id, title, tagline, howTo, prompts }) => ({
-      id, title, tagline, howTo, prompts,
-    }));
-  }
+  if (viewer.role === 'host') view.usedSets = state.usedSets ?? [];
   return view;
+}
+
+/** The level a minigame is on: 1 the first time it is played, then one more each time. */
+const levelOf = (state, gameId) => Math.min(MAX_LEVEL, 1 + (state.plays?.[gameId] ?? 0));
+const raise = (level) => 1 + RAISE_PER_LEVEL * (level - 1);
+
+/** Back to the scoreboard. A round stopped before anything was scored doesn't count as played. */
+function closeRound(state) {
+  const { gameId, setId, scored } = state.round;
+  if (scored) {
+    state.plays = { ...state.plays, [gameId]: (state.plays?.[gameId] ?? 0) + 1 };
+    state.usedSets = [...(state.usedSets ?? []), setId];
+  }
+  state.phase = 'lobby';
+  state.round = null;
 }
 
 /** What a minigame gets to work with. */
@@ -138,10 +153,13 @@ function context(state) {
   return {
     round: state.round,
     players: state.players,
-    /** Give points to the player in the hot seat. */
-    award(points) {
+    /** Score an entry out of 100. Pays the hot seat what that is worth at this level, and returns it. */
+    award(score) {
+      const points = Math.round(score * raise(state.round.level));
+      state.round.scored = true;
       state.round.points += points;
       findPlayer(state, state.round.hotSeat).score += points;
+      return points;
     },
   };
 }
