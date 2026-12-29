@@ -1,6 +1,6 @@
 // Fake players, for rehearsing on your own:
 //   npm run bots -- ABCD            6 bots join room ABCD on your PC
-//   npm run bots -- ABCD 10 https://box-party.example.workers.dev
+//   npm run bots -- ABCD 10 https://party-box.example.workers.dev
 // They write entries and guess when in the hot seat. Ctrl+C makes them leave.
 const [code, count = '6', site = 'http://localhost:8787'] = process.argv.slice(2);
 if (!/^[a-z]{4}$/i.test(code ?? '')) {

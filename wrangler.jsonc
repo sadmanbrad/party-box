@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // This becomes the address: https://box-party.<your-subdomain>.workers.dev
-  "name": "box-party",
+  // This becomes the address: https://party-box.<your-subdomain>.workers.dev
+  "name": "party-box",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },

@@ -12,13 +12,13 @@ npm on your PC.
 
    | Setting | Value |
    |---|---|
-   | Project name | `box-party` (must match `name` in `wrangler.jsonc`) |
+   | Project name | `party-box` (must match `name` in `wrangler.jsonc`) |
    | Branch | `main` |
    | Build command | leave empty |
    | Deploy command | `npx wrangler deploy` (the default; it runs on Cloudflare) |
    | Root directory | leave as is |
 
-4. When the build finishes, the address is `https://box-party.<you>.workers.dev`.
+4. When the build finishes, the address is `https://party-box.<you>.workers.dev`.
 
 After that, every push to `main` deploys itself. A deploy during a party makes
 everyone reconnect for a moment, but scores are kept.
